@@ -22,7 +22,7 @@
 /* waveguide sizes (powers of two): the neck line spans tangent..wheel, the bridge line wheel..bridge */
 #define ZF_NECK_LEN 1024         /* >= fs / lowest string (C2 at 44.1 kHz: 675) */
 #define ZF_BRIDGE_LEN 256
-#define ZF_BODY_MODES 8
+#define ZF_BODY_MODES 24        /* a wooden box: many modes, densest above ~1 kHz */
 #define ZF_DELAY_LEN 16384       /* per channel, int16: 0.37 s at 44.1 kHz, 64 KB in all */
 #define ZF_REV_LINES 4
 #define ZF_REV_MAX 2304          /* longest reverb line */
@@ -53,6 +53,11 @@ typedef struct {
     float bridge_pos;        /* 0.05..0.3 the wheel's position, as a fraction of the open string from the bridge */
     float bridge_track;      /* 0..1 how far the wheel position follows the stopped length (see zanfona.c) */
     float brightness;        /* 0..1 string loss filter */
+    /* the imperfections that make it sound played, not synthesized (0 = an ideal instrument) */
+    float rosin;             /* 0..1 friction noise while the string slips on the wheel */
+    float rough;             /* 0..1 the wheel's irregularity: out of round, uneven rosin */
+    float couple;            /* 0..1 the strings push one another through the shared bridge */
+    float rattle;            /* 0..1 the chien's rattle on each landing, besides its click */
     /* mix */
     float melody_level, drone_level, tromp_level, buzz_level;
     float body;              /* 0..1 body resonance vs the dry strings */
@@ -68,6 +73,7 @@ typedef struct {
     float len_neck, len_bridge;    /* current delays, samples */
     float lp;                 /* loss filter state */
     float out;                /* the wave arriving at the bridge this sample */
+    float nz;                 /* friction noise state */
     float gain;               /* output level */
     int open_midi, on;
 } zf_string_t;
@@ -77,6 +83,7 @@ typedef struct {
     float hp1, lp1, lp2;      /* impact click shaping */
     float drive;              /* extra lift force from the crank's acceleration */
     uint32_t impacts;         /* landings so far (statistics) */
+    float rat;                /* the rattle's envelope */
 } zf_chien_t;
 
 typedef struct {
@@ -118,6 +125,9 @@ typedef struct {
     float dc_x[2], dc_y[2];
     int melody_semi;          /* the melody strings' stopped pitch: semitones above open (0 = open) */
     float meter;              /* output peak, for a level display */
+    uint32_t rng;             /* xorshift32 */
+    float wheel_ph, rough_lp; /* the wheel's turn (for its eccentricity) and slow roughness */
+    float bridge_u;           /* the shared bridge's motion (last sample) */
 } zf_t;
 
 void zf_params_default(zf_params_t *p);

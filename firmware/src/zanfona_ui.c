@@ -164,7 +164,7 @@ static void con_zf(const char *p)
                 break;
             }
         if (i == ZP_N)
-            con_puts("names: PRESSURE CHIEN BRIGHT DRONES TROMPETTE BUZZ MELODY REVERB ROOM BODY DELAY DTIME DFEEDBACK WHEEL STROKE DETUNE VOLUME WEIGHT\r\n");
+            con_puts("names: PRESSURE CHIEN BRIGHT DRONES TROMPETTE BUZZ MELODY REVERB ROOM BODY DELAY DTIME DFEEDBACK WHEEL STROKE DETUNE VOLUME WEIGHT ROSIN ROUGH COUPLE RATTLE\r\n");
     }
     con_kv("on", zfd.on);
     con_kv("tuning", zfd.tuning);

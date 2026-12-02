@@ -17,9 +17,25 @@ const int zf_ntunings = (int)(sizeof zf_tunings / sizeof zf_tunings[0]);
 
 /* ---- body: modal resonances of the soundboard and box (by ear; no measured instrument) ------- */
 
-static const float BODY_F[ZF_BODY_MODES] = {280, 420, 560, 780, 1050, 1500, 2300, 3300};
-static const float BODY_BW[ZF_BODY_MODES] = {50, 45, 60, 80, 110, 170, 280, 420};
-static const float BODY_G[ZF_BODY_MODES] = {1.0f, 0.8f, 0.7f, 0.6f, 0.5f, 0.45f, 0.35f, 0.3f};
+/* the two strong low ones (the air cavity ~230 Hz, the first top-plate mode ~450 Hz), then a
+ * spread of plate modes up to ~8 kHz: geometric spacing with a fixed pseudo-random jitter, Q 12-35,
+ * weaker going up. Not a measured instrument: a plausible wooden box. */
+static void body_modes(float *f, float *bw, float *g)
+{
+    uint32_t r = 0x2545F491u;
+    int i;
+    f[0] = 230.0f; bw[0] = 22.0f; g[0] = 1.3f;
+    f[1] = 455.0f; bw[1] = 30.0f; g[1] = 1.0f;
+    for (i = 2; i < ZF_BODY_MODES; i++) {
+        float j, q;
+        r ^= r << 13; r ^= r >> 17; r ^= r << 5;
+        j = (float)(r & 0xFFFF) * (1.0f / 65535.0f);          /* 0..1 */
+        f[i] = 520.0f * zm_exp2f((float)(i - 2) * 0.19f + 0.15f * (j - 0.5f));
+        q = 12.0f + 23.0f * j;
+        bw[i] = f[i] / q;
+        g[i] = (0.55f + 0.6f * (1.0f - j)) / (1.0f + f[i] * (1.0f / 2500.0f));
+    }
+}
 
 /* the reverb's line lengths at 44.1 kHz (mutually prime), scaled by size */
 static const int REV_LEN[ZF_REV_LINES] = {1433, 1601, 1867, 2053};
@@ -38,6 +54,10 @@ void zf_params_default(zf_params_t *p)
     p->bridge_pos = 0.08f;
     p->bridge_track = 0.75f;        /* all 27 keys stable (tools/zf_render sweeps, 2026-12-02) */
     p->brightness = 0.6f;
+    p->rosin = 0.3f;
+    p->rough = 0.4f;
+    p->couple = 0.3f;
+    p->rattle = 0.5f;
     p->melody_level = 1.0f;
     p->drone_level = 0.6f;
     p->tromp_level = 0.5f;
@@ -63,12 +83,17 @@ void zf_init(zf_t *zf, float fs)
     for (i = 0; i < (int)sizeof *zf; i++)
         c[i] = 0;
     zf->fs = fs;
+    zf->rng = 0x9E3779B9u;
     zf_params_default(&zf->p);
-    for (i = 0; i < ZF_BODY_MODES; i++) {
-        float r = zm_expf(-ZM_PI * BODY_BW[i] / fs);
-        zf->body.a1[i] = 2.0f * r * zm_cosf(2.0f * ZM_PI * BODY_F[i] / fs);
-        zf->body.a2[i] = r * r;
-        zf->body.g[i] = BODY_G[i] * 0.5f * (1.0f - r * r);   /* band-pass x - x[n-2]: peak gain ~1 */
+    {
+        float bf[ZF_BODY_MODES], bbw[ZF_BODY_MODES], bg[ZF_BODY_MODES];
+        body_modes(bf, bbw, bg);
+        for (i = 0; i < ZF_BODY_MODES; i++) {
+            float r = zm_expf(-ZM_PI * bbw[i] / fs), ff = bf[i] < 0.45f * fs ? bf[i] : 0.45f * fs;
+            zf->body.a1[i] = 2.0f * r * zm_cosf(2.0f * ZM_PI * ff / fs);
+            zf->body.a2[i] = r * r;
+            zf->body.g[i] = bg[i] * 0.5f * (1.0f - r * r);    /* band-pass x - x[n-2]: peak gain ~g */
+        }
     }
     {
         float r = zm_expf(-ZM_PI * 900.0f / fs);
@@ -101,6 +126,20 @@ void zf_control(zf_t *zf, float speed_rps, float accel)
     /* 0.045 per rev/s keeps the fastest cranking (~3 rev/s, measured) in Helmholtz motion at
      * the default pressure; faster, the string breaks into a raucous slip */
     zf->v_bow_to = 0.045f * p->wheel_gain * zm_fabsf(speed_rps);
+    /* the wheel is not perfect: a little out of round (once per turn; the crank drives it
+     * directly) and unevenly rosined (slow random, ~10 Hz) */
+    {
+        uint32_t x = zf->rng;
+        float nz;
+        x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+        zf->rng = x;
+        nz = (float)(int32_t)x * (1.0f / 2147483648.0f);
+        zf->rough_lp += 0.05f * (nz - zf->rough_lp);
+        zf->wheel_ph += zm_fabsf(speed_rps) * (float)ZF_BLOCK / fs;
+        zf->wheel_ph -= zm_floorf(zf->wheel_ph);
+        zf->v_bow_to *= 1.0f + zm_clampf(p->rough, 0.0f, 1.0f) *
+                        (0.012f * zm_sinf(2.0f * ZM_PI * zf->wheel_ph) + 0.08f * zf->rough_lp);
+    }
     zf->v_step = (zf->v_bow_to - zf->v_bow) * (1.0f / ZF_BLOCK);
     zf->slope = 5.0f - 4.0f * zm_clampf(p->pressure, 0.0f, 1.0f);
 
@@ -186,14 +225,21 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
     zf_delay_t *de = &zf->delay;
     zf_reverb_t *rv = &zf->rev;
     float lp_p = zf->loss_p, lp_g = zf->loss_g, slope = zf->slope;
+    float rosin = 0.6f * zm_clampf(p->rosin, 0.0f, 1.0f), couple = 0.006f * zm_clampf(p->couple, 0.0f, 1.0f);
+    float rattle = 3.0f * zm_clampf(p->rattle, 0.0f, 1.0f);
+    uint32_t rng = zf->rng;
     float body = zm_clampf(p->body, 0.0f, 1.0f), dry = 1.0f - 0.7f * body;
     float vol = p->volume * p->volume * 1.25f;   /* ~-18 dBFS RMS at volume 0.8, 1 rev/s, all strings */
     float d_to = zm_clampf(p->delay_time_s * zf->fs, 64.0f, (float)(ZF_DELAY_LEN - 2));
     int i, k;
 
     for (k = 0; k < n; k++) {
-        float v = zf->v_bow, mix = 0.0f, tromp = 0.0f, buzz = 0.0f, l, r;
+        float v = zf->v_bow, mix = 0.0f, tromp = 0.0f, buzz = 0.0f, l, r, wn, bsum = 0.0f;
         zf->v_bow += zf->v_step;
+        rng ^= rng << 13;
+        rng ^= rng >> 17;
+        rng ^= rng << 5;
+        wn = (float)(int32_t)rng * (1.0f / 2147483648.0f);   /* white, -1..1, shared this sample */
 
         for (i = 0; i < ZF_STRINGS; i++) {
             zf_string_t *s = &zf->s[i];
@@ -201,10 +247,16 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
             float b = rd(s->bridge, ZF_BRIDGE_LEN - 1, s->wb, s->len_bridge);
             float bref, nv = 0.0f;
             s->lp = (1.0f - lp_p) * b + lp_p * s->lp;
-            bref = -lp_g * s->lp;
+            /* the bridge: each string's reflection plus the motion the others give it */
+            bref = -lp_g * s->lp + couple * (zf->bridge_u - b);
+            bsum += b;
             if (s->on) {
-                float dv = v - (bref + nut);
-                nv = dv * friction(dv, slope);
+                float dv = v - (bref + nut), f = friction(dv, slope);
+                nv = dv * f;
+                /* rosin: the friction force is rough while the string slips (1 - f), a little
+                 * different per string (each sees the shared noise through its own filter) */
+                s->nz += (0.35f + 0.1f * (float)i) * (wn - s->nz);
+                nv += rosin * v * (1.0f - f) * s->nz;
             }
             s->wn = (s->wn + 1) & (ZF_NECK_LEN - 1);
             s->wb = (s->wb + 1) & (ZF_BRIDGE_LEN - 1);
@@ -216,6 +268,8 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
                 tromp = b;
         }
 
+        zf->bridge_u = bsum;
+
         /* the chien: lifted by the trompette's pull at the bridge, held down by the tirant; each
          * landing is an impact, about once per string period when the string plays loud enough */
         if (zf->s[ZF_TROMP].on) {
@@ -225,6 +279,7 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
                 ch->x += ch->u;
                 if (ch->x <= 0.0f) {
                     buzz = -ch->u;            /* the landing speed */
+                    ch->rat += buzz;
                     ch->impacts++;
                     ch->x = 0.0f;
                     ch->u = 0.0f;
@@ -238,7 +293,9 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
             float y = buzz + zf->chien_a1 * ch->lp1 - zf->chien_a2 * ch->lp2;
             ch->lp2 = ch->lp1;
             ch->lp1 = y;
-            buzz = (y - ch->lp2) * p->buzz_level * 4.0f;
+            /* the rattle: the foot chatters on the board after each landing (~5 ms, noisy) */
+            ch->rat *= 0.9955f;
+            buzz = ((y - ch->lp2) + rattle * ch->rat * wn) * p->buzz_level * 4.0f;
         }
         mix += buzz;
 
@@ -336,4 +393,5 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
             zf->meter = a > zf->meter ? a : zf->meter * 0.99995f;
         }
     }
+    zf->rng = rng;
 }
