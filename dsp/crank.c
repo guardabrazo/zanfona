@@ -17,15 +17,15 @@ void crank_cfg_default(crank_cfg_t *cfg)
     cfg->tracker = 0;
     cfg->ab_alpha = 0.5f;
     cfg->ab_beta = 0.1f;
-    cfg->stop_k = 3.0f;
+    cfg->stop_k = 6.0f;
     cfg->stop_min_s = 0.030f;
-    cfg->stop_max_s = 0.120f;
+    cfg->stop_max_s = 0.150f;
     cfg->cal_enable = 1;
     cfg->cal_rate = 0.01f;
     cfg->cal_rev = 1;
     cfg->rev_rate = 0.05f;
     cfg->cal_steady = 0.15f;
-    cfg->stroke_ratio = 1.35f;
+    cfg->stroke_ratio = 1.8f;
     cfg->stroke_min_rps = 0.5f;
     cfg->stroke_fast_s = 0.010f;
     cfg->stroke_slow_s = 0.150f;
@@ -369,10 +369,14 @@ void crank_update(crank_t *c, uint32_t t_now)
                                          : 0.0f;
         if (c->v_slow > floor_v && c->v_fast > c->cfg.stroke_ratio * c->v_slow &&
             c->v_fast - c->v_slow > c->cfg.stroke_min_rps &&
-            c->since_stroke > c->cfg.stroke_refractory_s) {
+            c->since_stroke > c->cfg.stroke_refractory_s && !c->stroke_held) {
             c->stroke = (c->v_fast - c->v_slow) / c->v_slow;
             c->strokes++;
             c->since_stroke = 0.0f;
+            c->stroke_held = 1;
         }
+        /* re-armed once the burst has fallen back halfway: one stroke per burst, however long */
+        if (c->v_fast < (1.0f + 0.5f * (c->cfg.stroke_ratio - 1.0f)) * c->v_slow)
+            c->stroke_held = 0;
     }
 }

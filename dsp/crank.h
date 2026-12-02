@@ -83,6 +83,7 @@ typedef struct {
     float ang_u;              /* the same, unwrapped, in pos's frame */
     float v_fast, v_slow;
     float since_stroke;
+    int stroke_held;          /* a stroke fired; waiting for the burst to fall back */
     float stroke;             /* this update: stroke strength (0 = none), cleared on the next update */
     float accel;              /* continuous: max(0, v_fast - v_slow) / max(v_slow, floor) */
     int pend, pend_s;         /* a step back held until bounce_s shows it is real */

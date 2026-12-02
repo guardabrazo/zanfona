@@ -37,14 +37,14 @@ def profile(scenario, rng):
             segs += [(0.4, 0, v, 0, 0), (1.5, v, v, 1, 0), (0.04, v, 0, 0, 0), (0.8, 0, 0, 0, 0)]
         return segs
     if scenario == "strokes":
-        return [(0.5, 0, 0, 0, 0), (0.6, 0, 1.5, 0, 0), (3.0, 1.5, 1.5, 1, 0), (6.0, 1.5, 1.5, 0, 3.0),
+        return [(0.5, 0, 0, 0, 0), (0.6, 0, 1.5, 0, 0), (3.0, 1.5, 1.5, 1, 0), (6.0, 1.5, 1.5, 0, 2.0),
                 (3.0, 1.5, 1.5, 1, 0), (0.5, 1.5, 0, 0, 0), (0.3, 0, 0, 0, 0)]
     if scenario == "fast":
         return [(0.5, 0, 0, 0, 0), (0.5, 0, 5.0, 0, 0), (4.0, 5.0, 5.0, 1, 0), (0.3, 5.0, 0, 0, 0), (0.5, 0, 0, 0, 0)]
     raise SystemExit(f"unknown scenario {scenario}")
 
 
-def build_speed(segs, dt, rng, wobble=0.04, stroke_gain=0.9, stroke_w=0.06):
+def build_speed(segs, dt, rng, wobble=0.04, stroke_gain=(2.0, 4.0), stroke_w=(0.06, 0.12)):
     n = int(sum(s[0] for s in segs) / dt) + 1
     t = np.arange(n) * dt
     rps = np.zeros(n)
@@ -67,9 +67,12 @@ def build_speed(segs, dt, rng, wobble=0.04, stroke_gain=0.9, stroke_w=0.06):
         rps[m] = v
         steady[m] = st
         t0 += dur
-    for k in strokes:                                   # raised-cosine accelerations
-        m = np.abs(t - k) < stroke_w
-        rps[m] *= 1 + stroke_gain * (0.5 + 0.5 * np.cos(math.pi * (t[m] - k) / stroke_w))
+    # raised-cosine accelerations; size and length as measured on the first real strokes take
+    # (2026-12-02: peaks 2.9-7x the base speed, 60-250 ms wide after the estimator's smoothing)
+    for k in strokes:
+        g, w = rng.uniform(*stroke_gain), rng.uniform(*stroke_w)
+        m = np.abs(t - k) < w
+        rps[m] *= 1 + g * (0.5 + 0.5 * np.cos(math.pi * (t[m] - k) / w))
     return t, rps, steady, strokes
 
 
