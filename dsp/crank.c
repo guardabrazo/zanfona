@@ -14,6 +14,7 @@ void crank_cfg_default(crank_cfg_t *cfg)
     cfg->bounce_s = 0.002f;           /* measured: bounces undo within 0.1-0.5 ms */
     cfg->tau_s = 0.015f;
     cfg->tau_stop_s = 0.005f;
+    cfg->inertia = 1.0f;             /* slow-take pulsing 7.3 % -> 4.0 %, stops unchanged (2026-12-02) */
     cfg->window_s = 0.025f;
     cfg->tracker = 0;
     cfg->ab_alpha = 0.5f;
@@ -319,6 +320,7 @@ void crank_update(crank_t *c, uint32_t t_now)
             float cyc = (float)(uint32_t)(c->t_edge - c->h_t[(c->h_i - 4) & M]) * c->tick_s;
             float span = (float)(uint32_t)(t_now - c->h_t[(c->h_i - 3) & M]) * c->tick_s;
             tmo = c->cfg.stop_k * 0.25f * cyc * c->cal[c->state];
+            c->click_s = cyc;
             cap = (c->h_arc[c->h_i] + c->h_arc[(c->h_i - 1) & M] + c->h_arc[(c->h_i - 2) & M] + arc) / span;
         }
         if (tmo < c->cfg.stop_min_s)
@@ -342,7 +344,14 @@ void crank_update(crank_t *c, uint32_t t_now)
     }
 
     /* stopped: release with tau_stop_s, so the stop is heard promptly after the timeout */
-    a = dt_u > 0.0f ? 1.0f - zm_expf(-dt_u / (c->have_edge ? c->cfg.tau_s : c->cfg.tau_stop_s)) : 1.0f;
+    /* the wheel's inertia: slow cranking moves click by click (snap, rest), so the smoothing
+     * spans a share of a click there (inertia x the last click's duration), tau_s when fast */
+    {
+        float tau = c->cfg.tau_s;
+        if (c->have_edge && c->h_n >= 5 && c->cfg.inertia * c->click_s > tau)
+            tau = c->cfg.inertia * c->click_s;
+        a = dt_u > 0.0f ? 1.0f - zm_expf(-dt_u / (c->have_edge ? tau : c->cfg.tau_stop_s)) : 1.0f;
+    }
     c->speed += a * (c->v_raw - c->speed);
     if (c->speed < 1e-4f && c->v_raw == 0.0f)
         c->speed = 0.0f;

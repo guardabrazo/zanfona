@@ -15,10 +15,10 @@
 
 /* the settings the knobs and the console reach, in milli-units of zf_params_t's floats */
 enum { ZP_PRESSURE, ZP_CHIEN, ZP_BRIGHT, ZP_DRONE, ZP_TROMP, ZP_BUZZ, ZP_MELODY, ZP_REVERB, ZP_RSIZE,
-       ZP_BODY, ZP_DELAY, ZP_DTIME, ZP_DFB, ZP_WHEEL, ZP_STROKE, ZP_DETUNE, ZP_VOLUME, ZP_N };
+       ZP_BODY, ZP_DELAY, ZP_DTIME, ZP_DFB, ZP_WHEEL, ZP_STROKE, ZP_DETUNE, ZP_VOLUME, ZP_WEIGHT, ZP_N };
 static const struct {
     const char *name;
-    uint16_t off, max, def;         /* offset in zf_params_t; range 0..max; default */
+    uint16_t off, max, def;         /* offset in zf_params_t (ZP_CRANK: the estimator's inertia); range; default */
 } ZP[ZP_N] = {
 #define ZPO(f) (uint16_t)__builtin_offsetof(zf_params_t, f)
     {"PRESSURE", ZPO(pressure), 1000, 700},
@@ -38,6 +38,7 @@ static const struct {
     {"STROKE", ZPO(stroke_gain), 3000, 0},
     {"DETUNE", ZPO(detune_cents), 20000, 4000},
     {"VOLUME", ZPO(volume), 1000, 800},
+    {"WEIGHT", 0xFFFFu, 3000, 1000},   /* the wheel's inertia (dsp/crank.c) */
 #undef ZPO
 };
 
@@ -85,7 +86,9 @@ static void zfd_block(int32_t *out, uint32_t n)
     if (n > ZF_BLOCK)
         n = ZF_BLOCK;
     for (i = 0; i < ZP_N; i++)
-        *(float *)((char *)&zf_eng.p + ZP[i].off) = (float)zfd.par[i] * 0.001f;
+        if (ZP[i].off != 0xFFFFu)
+            *(float *)((char *)&zf_eng.p + ZP[i].off) = (float)zfd.par[i] * 0.001f;
+    zf_cr.cfg.inertia = (float)zfd.par[ZP_WEIGHT] * 0.001f;
     if (zfd.tuning != zfd.tuning_now) {
         zfd.tuning_now = zfd.tuning < (uint32_t)zf_ntunings ? zfd.tuning : 0u;
         zf_eng.p.strings_on = zf_tunings[zfd.tuning_now].on;

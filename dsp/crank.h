@@ -32,6 +32,7 @@ typedef struct {
     float bounce_s;           /* a step back undone within this is contact bounce: both dropped */
     float tau_s;              /* output one-pole time constant (crank response) */
     float tau_stop_s;         /* the same once stopped (a quick release) */
+    float inertia;            /* slow cranking: smoothing of at least this x one click's duration */
     float window_s;           /* speed over the last k edges spanning at least this (k a multiple of 4
                                  from 4 up: the state spacing cancels); 0 = per edge */
     int tracker;              /* 0: per-edge speed; 1: alpha-beta tracker */
@@ -59,6 +60,7 @@ typedef struct {
     float rev_dt[CRANK_MAX_DETENTS];  /* the last turn's cycle lengths, s */
     int rev_i, rev_n;         /* the current cycle; cycles measured in a row */
     uint32_t t_cyc;           /* tick of entering state 0 the last time */
+    float click_s;            /* the last click (4 edges) took this long, s */
     int cyc_ok;
     /* edge state */
     int state, have_state, have_edge;
