@@ -25,9 +25,9 @@ static const struct {
     {"CHIEN", ZPO(chien), 1000, 500},
     {"BRIGHT", ZPO(brightness), 1000, 600},
     {"DRONES", ZPO(drone_level), 1500, 600},
-    {"TROMPETTE", ZPO(tromp_level), 1500, 0},   /* off: the recorded solo is two drones and the melody */
+    {"TROMPETTE", ZPO(tromp_level), 3000, 1500},   /* on G4 in G/C in G: the recorded solo's steady G4 */
     {"BUZZ", ZPO(buzz_level), 2000, 800},
-    {"MELODY", ZPO(melody_level), 1500, 500},
+    {"MELODY", ZPO(melody_level), 1500, 420},
     {"REVERB", ZPO(reverb_mix), 1000, 200},
     {"ROOM", ZPO(reverb_size), 1000, 500},
     {"BODY", ZPO(body), 1000, 850},
@@ -49,7 +49,7 @@ static const struct {
 #undef ZPO
 };
 
-#define ZF_OCT0 (-1)                   /* the octave the unit starts in (the screen shows it as 0) */
+#define ZF_OCT0 0                      /* the octave the unit starts in (the screen shows it as 0): open G4, as built */
 
 static zf_t zf_eng __attribute__((section(".pool"), aligned(8)));
 static crank_t zf_cr __attribute__((section(".pool"), aligned(8)));
@@ -57,7 +57,7 @@ static crank_t zf_cr __attribute__((section(".pool"), aligned(8)));
 static struct {
     volatile uint8_t on;               /* the engine plays (else Felucca's mix_block) */
     volatile uint8_t tuning;           /* main loop -> ISR */
-    volatile int8_t octave;            /* the melody strings transposed, in octaves (-2..1, ZF_OCT0 shown as 0); the drones stay */
+    volatile int8_t octave;            /* the melody strings transposed, in octaves (ZF_OCT0-1..1, ZF_OCT0 shown as 0); the drones stay */
     volatile uint16_t par[ZP_N];       /* main loop -> ISR, milli-units */
     uint8_t tuning_now;                /* the ISR's */
     uint32_t r;                        /* the crank ring's reader (ISR) */
@@ -79,7 +79,7 @@ static void zfd_init(void)             /* at boot, before audio_init */
         zfd.par[i] = ZP[i].def;
     zfd.tuning = zfd.tuning_now = 1;   /* G/C in G (dsp/zanfona.c) */
     zf_eng.p.strings_on = zf_tunings[1].on;
-    zfd.octave = ZF_OCT0;               /* the melody's open note G3, over the G2/G3 drones: the user's choice on the device */
+    zfd.octave = ZF_OCT0;               /* the melody's open note G4, as on the instrument and in the recorded solo */
     zfd.note = -1;
     zfd.r = crank.w;
     zfd.on = 1;

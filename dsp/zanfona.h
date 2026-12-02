@@ -80,6 +80,7 @@ typedef struct {
     float out;                /* the wave arriving at the bridge this sample */
     float nz;                 /* friction noise state */
     float gain;               /* output level */
+    float dk1, dk2;           /* the wound bass strings' darkness (two one-poles on their output) */
     int open_midi, on;
 } zf_string_t;
 

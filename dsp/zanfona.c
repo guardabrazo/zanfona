@@ -7,6 +7,9 @@
 #ifndef BODY_LOW
 #define BODY_LOW 1.5f               /* the broad low body mode's gain */
 #endif
+#ifndef DRONE_DK
+#define DRONE_DK 0.06f              /* one-pole coefficient, ~430 Hz at 44.1 kHz, twice */
+#endif
 #ifndef BODY_QLO
 #define BODY_QLO 12.0f
 #endif
@@ -20,8 +23,9 @@
 const zf_tuning_t zf_tunings[] = {
     /*                chant1 chant2 tromp mouche bourdon gros-bourdon */
     {"G/C", {67, 67, 60, 55, 48, 43}, ON(ZF_CHANT1) | ON(ZF_CHANT2) | ON(ZF_TROMP) | ON(ZF_BOURDON)},
-    /* in G: gros bourdon and the mouche (G2 + G3, as in a recorded solo the user chose) */
-    {"G/C in G", {67, 67, 62, 55, 48, 43}, ON(ZF_CHANT1) | ON(ZF_CHANT2) | ON(ZF_TROMP) | ON(ZF_MOUCHE) | ON(ZF_GBOURDON)},
+    /* in G, fitted to a recorded solo the user chose: gros bourdon G2, mouche G3 and the trompette
+     * on G4 (a sourced option, docs/TUNINGS.md: the solo keeps G4 at -5 dB re G2 under the melody) */
+    {"G/C in G", {67, 67, 67, 55, 48, 43}, ON(ZF_CHANT1) | ON(ZF_CHANT2) | ON(ZF_TROMP) | ON(ZF_MOUCHE) | ON(ZF_GBOURDON)},
     {"D/G", {74, 62, 62, 55, 50, 43}, ON(ZF_CHANT1) | ON(ZF_CHANT2) | ON(ZF_TROMP) | ON(ZF_BOURDON)},
 };
 const int zf_ntunings = (int)(sizeof zf_tunings / sizeof zf_tunings[0]);
@@ -77,9 +81,9 @@ void zf_params_default(zf_params_t *p)
     p->rough = 0.2f;
     p->couple = 0.0f;               /* at 0.3 the drones swelled and dipped up to 17 dB with the melody note */
     p->rattle = 0.5f;
-    p->melody_level = 0.5f;         /* the recorded solo: the melody about level with the low G drone */
+    p->melody_level = 0.42f;        /* the recorded solo: the melody about level with the low G drone */
     p->drone_level = 0.6f;
-    p->tromp_level = 0.0f;          /* off: the recorded solo is two drones and the melody (0.22 matched its D4) */
+    p->tromp_level = 1.5f;          /* on G4 (G/C in G): the recorded solo's steady G4 */
     p->buzz_level = 0.8f;
     p->body = 0.85f;                /* the sound reaches us through the body; 1: only through it */
     p->delay_mix = 0.0f;
@@ -309,6 +313,11 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
             s->neck[s->wn] = bref + nv;
             s->bridge[s->wb] = nut + nv;
             s->out = b;
+            if (i >= ZF_BOURDON || i == ZF_TROMP) {  /* heavy wound strings: dark (the recorded solo's G2 */
+                s->dk1 += DRONE_DK * (b - s->dk1);  /* has almost no 5th or 7th harmonic) */
+                s->dk2 += DRONE_DK * (s->dk1 - s->dk2);
+                b = s->dk2;
+            }
             mix += s->gain * (i <= ZF_CHANT2 ? zf->mel_env : 1.0f) * b;
             if (i == ZF_TROMP)
                 tromp = b;
