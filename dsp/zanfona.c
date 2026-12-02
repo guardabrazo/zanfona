@@ -79,7 +79,7 @@ void zf_params_default(zf_params_t *p)
     p->rattle = 0.5f;
     p->melody_level = 0.5f;         /* the recorded solo: the melody about level with the low G drone */
     p->drone_level = 0.6f;
-    p->tromp_level = 0.22f;          /* 7 dB under 0.5: the recorded solo's balance */
+    p->tromp_level = 0.0f;          /* off: the recorded solo is two drones and the melody (0.22 matched its D4) */
     p->buzz_level = 0.8f;
     p->body = 0.85f;                /* the sound reaches us through the body; 1: only through it */
     p->delay_mix = 0.0f;

@@ -7,7 +7,7 @@
  *   ALGORITHM  chien threshold                          K2  drones level
  *   PRESETS    the crank                                K3  buzz (chien) level
  *   MASTER     volume                                   K4  reverb
- *   OCT- OCT+  the melody down / up an octave (the drones stay)   HOME  next tuning
+ *   OCT- OCT+  the melody down / up an octave (the drones stay; it starts with its open note G3)   HOME  next tuning
  * (Phase 3: a minimal page. The drawing of the instrument comes in Phase 4.) */
 #if ZANFONA
 
@@ -73,9 +73,9 @@ static void zfd_draw(void)
 
     e = zf_cat(s, zf_tunings[zfd.tuning].name);
     e = zf_cat(e, "   OCT ");
-    if (zfd.octave >= 0)
+    if (zfd.octave >= ZF_OCT0)
         e = zf_cat(e, "+");
-    zf_dec(e, zfd.octave, 0);
+    zf_dec(e, zfd.octave - ZF_OCT0, 0);
     zf_line(1, 62, &AF_M, s, T_TEXT, zf_hash(s));
 
     e = zf_dec(s, zfd.speed_m / 10, 2);                     /* turns per second, 2 decimals */
@@ -83,9 +83,10 @@ static void zfd_draw(void)
     zf_line(2, 96, &AF_M, s, T_TEXT, zf_hash(s));
 
     if (zfd.note < 0) {
+        int open = zf_tunings[zfd.tuning].midi[ZF_CHANT1] + 12 * zfd.octave;   /* (the octave moves it) */
         e = zf_cat(s, "OPEN ");
-        e = zf_cat(e, ZF_NOTE[zf_tunings[zfd.tuning].midi[ZF_CHANT1] % 12]);
-        zf_dec(e, zf_tunings[zfd.tuning].midi[ZF_CHANT1] / 12 - 1, 0);
+        e = zf_cat(e, ZF_NOTE[open % 12]);
+        zf_dec(e, open / 12 - 1, 0);
     } else {
         e = zf_cat(s, ZF_NOTE[zfd.note % 12]);
         zf_dec(e, zfd.note / 12 - 1, 0);
@@ -120,7 +121,7 @@ static void zfd_ui(void)
         zfd.par[k] = (uint16_t)(v < 0 ? 0 : v > (int32_t)ZP[k].max ? ZP[k].max : v);
         zfu.shown = (uint8_t)k;
     }
-    if ((press & dn) && !(btn & up) && zfd.octave > -1)     /* -1: the melody from G3 */
+    if ((press & dn) && !(btn & up) && zfd.octave > ZF_OCT0 - 1)  /* the melody's open note down to G2 */
         zfd.octave--;
     if ((press & up) && !(btn & dn) && zfd.octave < 1)
         zfd.octave++;
