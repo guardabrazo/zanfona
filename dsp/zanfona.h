@@ -74,7 +74,7 @@ typedef struct {
     float bridge[ZF_BRIDGE_LEN];
     int wn, wb;               /* write indices */
     float len_neck, len_bridge;    /* current delays, samples */
-    float len_neck_to;        /* the neck delay the tangent asks for: len_neck glides there */
+    float len_neck_to;        /* the neck delay the tangent sets (len_neck follows at once) */
     float lp;                 /* loss filter state */
     float out;                /* the wave arriving at the bridge this sample */
     float nz;                 /* friction noise state */
@@ -131,7 +131,7 @@ typedef struct {
     int melody_semi;          /* the melody strings' stopped pitch: semitones above open (0 = open) */
     int melody_prev;          /* the last block's, to see a new note */
     float mel_env;            /* the melody's onset envelope, 0..1 */
-    float glide_k, env_k;     /* per-sample coefficients from attack */
+    float env_k;              /* per-sample coefficient from attack */
     float meter;              /* output peak, for a level display */
     uint32_t rng;             /* xorshift32 */
     float wheel_ph, rough_lp; /* the wheel's turn (for its eccentricity) and slow roughness */

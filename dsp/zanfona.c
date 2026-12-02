@@ -56,9 +56,9 @@ void zf_params_default(zf_params_t *p)
     p->chien = 0.5f;
     p->wheel_gain = 1.0f;
     p->stroke_gain = 0.0f;
-    p->tuning = 0;
+    p->tuning = 1;                  /* G/C in G: the set-up of the recorded solo the user chose */
     p->transpose = 0.0f;
-    p->strings_on = zf_tunings[0].on;
+    p->strings_on = zf_tunings[1].on;
     p->detune_cents = 0.0f;         /* 4 beat like a chorus LFO (heard on the device) */
     p->attack = 0.04f;
     p->bridge_pos = 0.08f;
@@ -72,7 +72,7 @@ void zf_params_default(zf_params_t *p)
     p->rattle = 0.5f;
     p->melody_level = 1.0f;
     p->drone_level = 0.6f;
-    p->tromp_level = 0.5f;
+    p->tromp_level = 0.22f;          /* 7 dB under 0.5: the recorded solo's balance */
     p->buzz_level = 0.8f;
     p->body = 0.85f;                /* the sound reaches us through the body; 1: only through it */
     p->delay_mix = 0.0f;
@@ -133,10 +133,10 @@ void zf_control(zf_t *zf, float speed_rps, float accel)
     int i, semi = 0;
 
     semi = zf->melody_semi;
-    /* a new melody note: the tangent's slide and the string's swell (zf_render) */
+    /* a new melody note: the string's swell (zf_render). No pitch slide: a tangent stops the
+     * string at once (the user, on the device: "it shouldn't have pitch slides") */
     {
         float a = zm_maxf(p->attack, 0.001f);
-        zf->glide_k = 1.0f - zm_expf(-1.0f / (fs * 0.25f * a));
         zf->env_k = 1.0f - zm_expf(-1.0f / (fs * a));
         if (semi != zf->melody_prev && p->attack > 0.001f)
             zf->mel_env = 0.3f;
@@ -202,8 +202,7 @@ void zf_control(zf_t *zf, float speed_rps, float accel)
          * vibrating length (1, the usual bowed-string model): the fixed one goes unstable high up */
         s->len_bridge = zm_clampf(p->bridge_pos * P * zm_powf(Pn / P, p->bridge_track), 2.0f, (float)(ZF_BRIDGE_LEN - 2));
         s->len_neck_to = zm_clampf(Pn - s->len_bridge - pd, 2.0f, (float)(ZF_NECK_LEN - 2));
-        if (s->len_neck < 2.0f || i > ZF_CHANT2)
-            s->len_neck = s->len_neck_to;    /* (only the melody glides) */
+        s->len_neck = s->len_neck_to;
         s->gain = i <= ZF_CHANT2 ? p->melody_level : i == ZF_TROMP ? p->tromp_level
                                                                                   : p->drone_level;
         /* a stopped string speaks more weakly (the wheel nears its middle): level it out */
@@ -281,8 +280,6 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
         for (i = 0; i < ZF_STRINGS; i++) {
             zf_string_t *s = &zf->s[i];
             float nut;
-            if (i <= ZF_CHANT2)
-                s->len_neck += zf->glide_k * (s->len_neck_to - s->len_neck);
             nut = -rd(s->neck, ZF_NECK_LEN - 1, s->wn, s->len_neck);
             float b = rd(s->bridge, ZF_BRIDGE_LEN - 1, s->wb, s->len_bridge);
             float bref, nv = 0.0f;

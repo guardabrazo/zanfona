@@ -25,7 +25,7 @@ static const struct {
     {"CHIEN", ZPO(chien), 1000, 500},
     {"BRIGHT", ZPO(brightness), 1000, 600},
     {"DRONES", ZPO(drone_level), 1500, 600},
-    {"TROMPETTE", ZPO(tromp_level), 1500, 500},
+    {"TROMPETTE", ZPO(tromp_level), 1500, 220},
     {"BUZZ", ZPO(buzz_level), 2000, 800},
     {"MELODY", ZPO(melody_level), 1500, 1000},
     {"REVERB", ZPO(reverb_mix), 1000, 200},
@@ -75,8 +75,8 @@ static void zfd_init(void)             /* at boot, before audio_init */
     crank_init(&zf_cr, &cfg, 24000000.0f);
     for (i = 0; i < ZP_N; i++)
         zfd.par[i] = ZP[i].def;
-    zfd.tuning = zfd.tuning_now = 0;
-    zf_eng.p.strings_on = zf_tunings[0].on;
+    zfd.tuning = zfd.tuning_now = 1;   /* G/C in G (dsp/zanfona.c) */
+    zf_eng.p.strings_on = zf_tunings[1].on;
     zfd.octave = 0;                     /* the whole instrument, in octaves: -1 a bass hurdy-gurdy */
     zfd.note = -1;
     zfd.r = crank.w;
