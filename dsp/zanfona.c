@@ -7,6 +7,12 @@
 #ifndef BODY_LOW
 #define BODY_LOW 1.5f               /* the broad low body mode's gain */
 #endif
+#ifndef BODY_QLO
+#define BODY_QLO 12.0f
+#endif
+#ifndef BODY_QSPAN
+#define BODY_QSPAN 23.0f
+#endif
 
 /* ---- tunings (docs/TUNINGS.md has the sources) ---------------------------------------------- */
 
@@ -38,7 +44,7 @@ static void body_modes(float *f, float *bw, float *g)
         r ^= r << 13; r ^= r >> 17; r ^= r << 5;
         j = (float)(r & 0xFFFF) * (1.0f / 65535.0f);          /* 0..1 */
         f[i] = 520.0f * zm_exp2f((float)(i - 4) * 0.21f + 0.15f * (j - 0.5f));
-        q = 12.0f + 23.0f * j;
+        q = BODY_QLO + BODY_QSPAN * j;
         bw[i] = f[i] / q;
         g[i] = (0.55f + 0.6f * (1.0f - j)) / (1.0f + f[i] * (1.0f / 2500.0f));
     }
@@ -69,9 +75,9 @@ void zf_params_default(zf_params_t *p)
     p->cotton = 0.3f;               /* with soft 0.2, fitted to a recorded solo: 500 Hz-12.8 kHz ~3.5 dB rms (was 4.8) */
     p->rosin = 0.15f;
     p->rough = 0.2f;
-    p->couple = 0.3f;
+    p->couple = 0.0f;               /* at 0.3 the drones swelled and dipped up to 17 dB with the melody note */
     p->rattle = 0.5f;
-    p->melody_level = 1.0f;
+    p->melody_level = 0.5f;         /* the recorded solo: the melody about level with the low G drone */
     p->drone_level = 0.6f;
     p->tromp_level = 0.22f;          /* 7 dB under 0.5: the recorded solo's balance */
     p->buzz_level = 0.8f;

@@ -27,7 +27,7 @@ static const struct {
     {"DRONES", ZPO(drone_level), 1500, 600},
     {"TROMPETTE", ZPO(tromp_level), 1500, 220},
     {"BUZZ", ZPO(buzz_level), 2000, 800},
-    {"MELODY", ZPO(melody_level), 1500, 1000},
+    {"MELODY", ZPO(melody_level), 1500, 500},
     {"REVERB", ZPO(reverb_mix), 1000, 200},
     {"ROOM", ZPO(reverb_size), 1000, 500},
     {"BODY", ZPO(body), 1000, 850},
@@ -41,7 +41,7 @@ static const struct {
     {"WEIGHT", 0xFFFFu, 3000, 2000},   /* the wheel's inertia (dsp/crank.c) */
     {"ROSIN", ZPO(rosin), 1000, 150},
     {"ROUGH", ZPO(rough), 1000, 200},
-    {"COUPLE", ZPO(couple), 1000, 300},
+    {"COUPLE", ZPO(couple), 1000, 0},     /* 0: at 300 the drones swelled and dipped up to 17 dB with the melody note */
     {"RATTLE", ZPO(rattle), 1000, 500},
     {"ATTACK", ZPO(attack), 300, 40},      /* ms */
     {"SOFT", ZPO(soft), 1000, 200},
