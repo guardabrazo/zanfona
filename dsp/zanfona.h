@@ -50,10 +50,13 @@ typedef struct {
     float transpose;         /* semitones, whole instrument */
     uint8_t strings_on;      /* bit per string: engaged on the wheel */
     float detune_cents;      /* chanterelle 2 against 1 */
+    float attack;            /* s: a new melody note slides in and swells over about this long */
     float bridge_pos;        /* 0.05..0.3 the wheel's position, as a fraction of the open string from the bridge */
     float bridge_track;      /* 0..1 how far the wheel position follows the stopped length (see zanfona.c) */
     float brightness;        /* 0..1 string loss filter */
     /* the imperfections that make it sound played, not synthesized (0 = an ideal instrument) */
+    float cotton;            /* 0..1 the cotton wrapped on the strings at the wheel: damps the upper harmonics */
+    float soft;              /* 0..1 the wheel's contact is soft (cotton, rosin): it can't pin the string rigidly */
     float rosin;             /* 0..1 friction noise while the string slips on the wheel */
     float rough;             /* 0..1 the wheel's irregularity: out of round, uneven rosin */
     float couple;            /* 0..1 the strings push one another through the shared bridge */
@@ -71,6 +74,7 @@ typedef struct {
     float bridge[ZF_BRIDGE_LEN];
     int wn, wb;               /* write indices */
     float len_neck, len_bridge;    /* current delays, samples */
+    float len_neck_to;        /* the neck delay the tangent asks for: len_neck glides there */
     float lp;                 /* loss filter state */
     float out;                /* the wave arriving at the bridge this sample */
     float nz;                 /* friction noise state */
@@ -119,11 +123,15 @@ typedef struct {
     float v_bow, v_bow_to, v_step;   /* wheel speed, ramped over the block */
     float slope;              /* friction curve slope from pressure */
     float loss_g, loss_p;     /* string loss filter gain and pole */
+    float cot_p, cot1, cot2;  /* the cotton's pole and two states */
     float chien_T;            /* threshold force */
     float chien_a1, chien_a2; /* the foot's resonance */
     float delay_d;            /* delay time, samples (ramped) */
     float dc_x[2], dc_y[2];
     int melody_semi;          /* the melody strings' stopped pitch: semitones above open (0 = open) */
+    int melody_prev;          /* the last block's, to see a new note */
+    float mel_env;            /* the melody's onset envelope, 0..1 */
+    float glide_k, env_k;     /* per-sample coefficients from attack */
     float meter;              /* output peak, for a level display */
     uint32_t rng;             /* xorshift32 */
     float wheel_ph, rough_lp; /* the wheel's turn (for its eccentricity) and slow roughness */

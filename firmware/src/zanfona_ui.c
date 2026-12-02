@@ -7,7 +7,7 @@
  *   ALGORITHM  chien threshold                          K2  drones level
  *   PRESETS    the crank                                K3  buzz (chien) level
  *   MASTER     volume                                   K4  reverb
- *   OCT- OCT+  the keyboard's octave                    HOME  next tuning
+ *   OCT- OCT+  the whole instrument down / up an octave  HOME  next tuning
  * (Phase 3: a minimal page. The drawing of the instrument comes in Phase 4.) */
 #if ZANFONA
 
@@ -120,9 +120,9 @@ static void zfd_ui(void)
         zfd.par[k] = (uint16_t)(v < 0 ? 0 : v > (int32_t)ZP[k].max ? ZP[k].max : v);
         zfu.shown = (uint8_t)k;
     }
-    if ((press & dn) && !(btn & up) && zfd.octave > -1)
+    if ((press & dn) && !(btn & up) && zfd.octave > -1)     /* -1: a bass hurdy-gurdy (its G1 still fits) */
         zfd.octave--;
-    if ((press & up) && !(btn & dn) && zfd.octave < 3)
+    if ((press & up) && !(btn & dn) && zfd.octave < 1)
         zfd.octave++;
     if (press & home)
         zfd.tuning = (uint8_t)((zfd.tuning + 1u) % (uint32_t)zf_ntunings);
@@ -164,7 +164,7 @@ static void con_zf(const char *p)
                 break;
             }
         if (i == ZP_N)
-            con_puts("names: PRESSURE CHIEN BRIGHT DRONES TROMPETTE BUZZ MELODY REVERB ROOM BODY DELAY DTIME DFEEDBACK WHEEL STROKE DETUNE VOLUME WEIGHT ROSIN ROUGH COUPLE RATTLE\r\n");
+            con_puts("names: PRESSURE CHIEN BRIGHT DRONES TROMPETTE BUZZ MELODY REVERB ROOM BODY DELAY DTIME DFEEDBACK WHEEL STROKE DETUNE VOLUME WEIGHT ROSIN ROUGH COUPLE RATTLE ATTACK SOFT COTTON\r\n");
     }
     con_kv("on", zfd.on);
     con_kv("tuning", zfd.tuning);

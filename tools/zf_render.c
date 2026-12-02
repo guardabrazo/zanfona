@@ -45,8 +45,8 @@ static int set_param(zf_params_t *p, const char *kv)
     v = (float)atof(eq + 1);
 #define F(name) if (!strcmp(key, #name)) { p->name = v; return 0; }
 #define I(name) if (!strcmp(key, #name)) { p->name = (int)v; return 0; }
-    F(pressure) F(chien) F(wheel_gain) F(stroke_gain) I(tuning) F(transpose) I(strings_on) F(detune_cents)
-    F(bridge_pos) F(bridge_track) F(brightness) F(rosin) F(rough) F(couple) F(rattle) F(melody_level) F(drone_level) F(tromp_level) F(buzz_level) F(body)
+    F(pressure) F(chien) F(wheel_gain) F(stroke_gain) I(tuning) F(transpose) I(strings_on) F(detune_cents) F(attack)
+    F(bridge_pos) F(bridge_track) F(brightness) F(cotton) F(soft) F(rosin) F(rough) F(couple) F(rattle) F(melody_level) F(drone_level) F(tromp_level) F(buzz_level) F(body)
     F(delay_mix) F(delay_time_s) F(delay_fb) F(reverb_mix) F(reverb_size) F(volume)
 #undef F
 #undef I
@@ -59,7 +59,7 @@ int main(int argc, char **argv)
 {
     const char *out = NULL, *take = NULL, *notes = NULL;
     float speed = 0.0f, secs = 5.0f;
-    int i, solo = -1, stats = 0, nev = 0, cap = 0, ei = 0;
+    int i, solo = -1, stats = 0, nev = 0, cap = 0, ei = 0, strings_set = 0;
     ev_t *ev = NULL;
     double tick_hz = 24e6;
     long long t0 = 0;
@@ -88,6 +88,8 @@ int main(int argc, char **argv)
         else if (!strcmp(argv[i], "--stats"))
             stats = 1;
         else if (!strcmp(argv[i], "--set") && i + 1 < argc) {
+            if (!strncmp(argv[i + 1], "strings_on=", 11))
+                strings_set = 1;
             if (set_param(&zf.p, argv[++i])) {
                 fprintf(stderr, "unknown parameter: %s\n", argv[i]);
                 return 2;
@@ -101,6 +103,8 @@ int main(int argc, char **argv)
     }
     if (solo >= 0)
         zf.p.strings_on = (uint8_t)(1u << solo);
+    else if (!strings_set && zf.p.tuning >= 0 && zf.p.tuning < zf_ntunings)
+        zf.p.strings_on = zf_tunings[zf.p.tuning].on;      /* the tuning's strings unless given */
 
     if (take) {
         char line[256];

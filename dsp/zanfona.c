@@ -4,13 +4,18 @@
 #include "zanfona.h"
 #include "zmath.h"
 
+#ifndef BODY_LOW
+#define BODY_LOW 1.5f               /* the broad low body mode's gain */
+#endif
+
 /* ---- tunings (docs/TUNINGS.md has the sources) ---------------------------------------------- */
 
 #define ON(s) (1u << (s))
 const zf_tuning_t zf_tunings[] = {
     /*                chant1 chant2 tromp mouche bourdon gros-bourdon */
     {"G/C", {67, 67, 60, 55, 48, 43}, ON(ZF_CHANT1) | ON(ZF_CHANT2) | ON(ZF_TROMP) | ON(ZF_BOURDON)},
-    {"G/C in G", {67, 67, 62, 55, 48, 43}, ON(ZF_CHANT1) | ON(ZF_CHANT2) | ON(ZF_TROMP) | ON(ZF_GBOURDON)},
+    /* in G: gros bourdon and the mouche (G2 + G3, as in a recorded solo the user chose) */
+    {"G/C in G", {67, 67, 62, 55, 48, 43}, ON(ZF_CHANT1) | ON(ZF_CHANT2) | ON(ZF_TROMP) | ON(ZF_MOUCHE) | ON(ZF_GBOURDON)},
     {"D/G", {74, 62, 62, 55, 50, 43}, ON(ZF_CHANT1) | ON(ZF_CHANT2) | ON(ZF_TROMP) | ON(ZF_BOURDON)},
 };
 const int zf_ntunings = (int)(sizeof zf_tunings / sizeof zf_tunings[0]);
@@ -26,16 +31,20 @@ static void body_modes(float *f, float *bw, float *g)
     int i;
     f[0] = 230.0f; bw[0] = 22.0f; g[0] = 1.3f;
     f[1] = 455.0f; bw[1] = 30.0f; g[1] = 1.0f;
-    for (i = 2; i < ZF_BODY_MODES; i++) {
+    f[2] = 640.0f; bw[2] = 90.0f; g[2] = 0.8f;       /* a recorded G/C instrument peaks at ~600 Hz, dips at 1-1.3 kHz */
+    f[3] = 115.0f; bw[3] = 90.0f; g[3] = BODY_LOW;   /* broad: the box still radiates the low drones (recordings) */
+    for (i = 4; i < ZF_BODY_MODES; i++) {
         float j, q;
         r ^= r << 13; r ^= r >> 17; r ^= r << 5;
         j = (float)(r & 0xFFFF) * (1.0f / 65535.0f);          /* 0..1 */
-        f[i] = 520.0f * zm_exp2f((float)(i - 2) * 0.19f + 0.15f * (j - 0.5f));
+        f[i] = 520.0f * zm_exp2f((float)(i - 4) * 0.21f + 0.15f * (j - 0.5f));
         q = 12.0f + 23.0f * j;
         bw[i] = f[i] / q;
         g[i] = (0.55f + 0.6f * (1.0f - j)) / (1.0f + f[i] * (1.0f / 2500.0f));
     }
 }
+
+#define BODY_OUT 0.6f
 
 /* the reverb's line lengths at 44.1 kHz (mutually prime), scaled by size */
 static const int REV_LEN[ZF_REV_LINES] = {1433, 1601, 1867, 2053};
@@ -50,19 +59,22 @@ void zf_params_default(zf_params_t *p)
     p->tuning = 0;
     p->transpose = 0.0f;
     p->strings_on = zf_tunings[0].on;
-    p->detune_cents = 4.0f;
+    p->detune_cents = 0.0f;         /* 4 beat like a chorus LFO (heard on the device) */
+    p->attack = 0.04f;
     p->bridge_pos = 0.08f;
     p->bridge_track = 0.75f;        /* all 27 keys stable (tools/zf_render sweeps, 2026-12-02) */
     p->brightness = 0.6f;
-    p->rosin = 0.3f;
-    p->rough = 0.4f;
+    p->soft = 0.2f;                 /* drone harmonics fall smoothly (no ~1.2 kHz cluster); 0.4+: slow cranking goes silent */
+    p->cotton = 0.3f;               /* with soft 0.2, fitted to a recorded solo: 500 Hz-12.8 kHz ~3.5 dB rms (was 4.8) */
+    p->rosin = 0.15f;
+    p->rough = 0.2f;
     p->couple = 0.3f;
     p->rattle = 0.5f;
     p->melody_level = 1.0f;
     p->drone_level = 0.6f;
     p->tromp_level = 0.5f;
     p->buzz_level = 0.8f;
-    p->body = 0.6f;
+    p->body = 0.85f;                /* the sound reaches us through the body; 1: only through it */
     p->delay_mix = 0.0f;
     p->delay_time_s = 0.3f;
     p->delay_fb = 0.35f;
@@ -121,6 +133,15 @@ void zf_control(zf_t *zf, float speed_rps, float accel)
     int i, semi = 0;
 
     semi = zf->melody_semi;
+    /* a new melody note: the tangent's slide and the string's swell (zf_render) */
+    {
+        float a = zm_maxf(p->attack, 0.001f);
+        zf->glide_k = 1.0f - zm_expf(-1.0f / (fs * 0.25f * a));
+        zf->env_k = 1.0f - zm_expf(-1.0f / (fs * a));
+        if (semi != zf->melody_prev && p->attack > 0.001f)
+            zf->mel_env = 0.3f;
+        zf->melody_prev = semi;
+    }
 
     /* the wheel */
     /* 0.045 per rev/s keeps the fastest cranking (~3 rev/s, measured) in Helmholtz motion at
@@ -146,6 +167,7 @@ void zf_control(zf_t *zf, float speed_rps, float accel)
     /* string loss: a one-pole low-pass (pole loss_p) and a gain, both from brightness */
     zf->loss_p = 0.55f - 0.35f * zm_clampf(p->brightness, 0.0f, 1.0f);   /* darker: notes die out (measured) */
     zf->loss_g = 0.985f + 0.012f * p->brightness;
+    zf->cot_p = 0.8f * zm_clampf(p->cotton, 0.0f, 1.0f);
 
     for (i = 0; i < ZF_STRINGS; i++) {
         zf_string_t *s = &zf->s[i];
@@ -154,6 +176,18 @@ void zf_control(zf_t *zf, float speed_rps, float accel)
         if (tu->midi[i] < 0)
             continue;
         open = (float)tu->midi[i] + p->transpose;
+        /* the drones and the trompette are tuned pure to the open chanterelle, by ear as players do
+         * (equal temperament beats: G4 against C3's third harmonic, every ~2 s) */
+        if (i >= ZF_TROMP) {
+            static const float JUST[12] = {1.0f, 16.0f / 15, 9.0f / 8, 6.0f / 5, 5.0f / 4, 4.0f / 3,
+                                           45.0f / 32, 3.0f / 2, 8.0f / 5, 5.0f / 3, 9.0f / 5, 15.0f / 8};
+            int d = tu->midi[ZF_CHANT1] - tu->midi[i];
+            if (d >= 0)
+                open = (float)tu->midi[ZF_CHANT1] + p->transpose - 12.0f * (float)(d / 12) -
+                       12.0f * zm_log2f(JUST[d % 12]);
+        }
+        while (i > ZF_CHANT2 && open < 36.0f)     /* no drone below C2: G1 does not speak (measured) */
+            open += 12.0f;
         note = open;
         if (i == ZF_CHANT1 || i == ZF_CHANT2)
             note += (float)semi;
@@ -167,7 +201,9 @@ void zf_control(zf_t *zf, float speed_rps, float accel)
         /* the wheel..bridge stretch: fixed (bridge_track 0, the real instrument) or following the
          * vibrating length (1, the usual bowed-string model): the fixed one goes unstable high up */
         s->len_bridge = zm_clampf(p->bridge_pos * P * zm_powf(Pn / P, p->bridge_track), 2.0f, (float)(ZF_BRIDGE_LEN - 2));
-        s->len_neck = zm_clampf(Pn - s->len_bridge - pd, 2.0f, (float)(ZF_NECK_LEN - 2));
+        s->len_neck_to = zm_clampf(Pn - s->len_bridge - pd, 2.0f, (float)(ZF_NECK_LEN - 2));
+        if (s->len_neck < 2.0f || i > ZF_CHANT2)
+            s->len_neck = s->len_neck_to;    /* (only the melody glides) */
         s->gain = i <= ZF_CHANT2 ? p->melody_level : i == ZF_TROMP ? p->tromp_level
                                                                                   : p->drone_level;
         /* a stopped string speaks more weakly (the wheel nears its middle): level it out */
@@ -224,12 +260,13 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
     zf_body_t *bo = &zf->body;
     zf_delay_t *de = &zf->delay;
     zf_reverb_t *rv = &zf->rev;
-    float lp_p = zf->loss_p, lp_g = zf->loss_g, slope = zf->slope;
+    float lp_p = zf->loss_p, lp_g = zf->loss_g, slope = zf->slope, cp = zf->cot_p;
+    float grip = 1.0f - 0.8f * zm_clampf(p->soft, 0.0f, 1.0f);
     float rosin = 0.6f * zm_clampf(p->rosin, 0.0f, 1.0f), couple = 0.006f * zm_clampf(p->couple, 0.0f, 1.0f);
     float rattle = 3.0f * zm_clampf(p->rattle, 0.0f, 1.0f);
     uint32_t rng = zf->rng;
-    float body = zm_clampf(p->body, 0.0f, 1.0f), dry = 1.0f - 0.7f * body;
-    float vol = p->volume * p->volume * 1.25f;   /* ~-18 dBFS RMS at volume 0.8, 1 rev/s, all strings */
+    float body = zm_clampf(p->body, 0.0f, 1.0f), dry = 1.0f - body;
+    float vol = p->volume * p->volume * 1.75f;   /* ~-20 dBFS RMS at volume 0.8, 1 rev/s, all strings */
     float d_to = zm_clampf(p->delay_time_s * zf->fs, 64.0f, (float)(ZF_DELAY_LEN - 2));
     int i, k;
 
@@ -243,7 +280,10 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
 
         for (i = 0; i < ZF_STRINGS; i++) {
             zf_string_t *s = &zf->s[i];
-            float nut = -rd(s->neck, ZF_NECK_LEN - 1, s->wn, s->len_neck);
+            float nut;
+            if (i <= ZF_CHANT2)
+                s->len_neck += zf->glide_k * (s->len_neck_to - s->len_neck);
+            nut = -rd(s->neck, ZF_NECK_LEN - 1, s->wn, s->len_neck);
             float b = rd(s->bridge, ZF_BRIDGE_LEN - 1, s->wb, s->len_bridge);
             float bref, nv = 0.0f;
             s->lp = (1.0f - lp_p) * b + lp_p * s->lp;
@@ -252,10 +292,10 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
             bsum += b;
             if (s->on) {
                 float dv = v - (bref + nut), f = friction(dv, slope);
-                nv = dv * f;
+                nv = dv * f * grip;   /* a rigid grip would make wheel..bridge ring on its own (~1.2 kHz) */
                 /* rosin: the friction force is rough while the string slips (1 - f), a little
                  * different per string (each sees the shared noise through its own filter) */
-                s->nz += (0.35f + 0.1f * (float)i) * (wn - s->nz);
+                s->nz += (0.15f + 0.04f * (float)i) * (wn - s->nz);   /* darker: white was fizzy */
                 nv += rosin * v * (1.0f - f) * s->nz;
             }
             s->wn = (s->wn + 1) & (ZF_NECK_LEN - 1);
@@ -263,12 +303,18 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
             s->neck[s->wn] = bref + nv;
             s->bridge[s->wb] = nut + nv;
             s->out = b;
-            mix += s->gain * b;
+            mix += s->gain * (i <= ZF_CHANT2 ? zf->mel_env : 1.0f) * b;
             if (i == ZF_TROMP)
                 tromp = b;
         }
 
         zf->bridge_u = bsum;
+        /* the cotton: what the strings give the bridge loses its upper harmonics (two poles; in
+         * the string loops it would detune and destabilise the high notes, measured) */
+        zf->cot1 += (1.0f - cp) * (mix - zf->cot1);
+        zf->cot2 += (1.0f - cp) * (zf->cot1 - zf->cot2);
+        mix = zf->cot2;
+        zf->mel_env += zf->env_k * (1.0f - zf->mel_env);
 
         /* the chien: lifted by the trompette's pull at the bridge, held down by the tirant; each
          * landing is an impact, about once per string period when the string plays loud enough */
@@ -316,8 +362,8 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
             }
             bo->x2 = bo->x1;
             bo->x1 = mix;
-            l = dry * mix + body * 0.6f * bl;
-            r = dry * mix + body * 0.6f * br;
+            l = dry * mix + body * BODY_OUT * bl;
+            r = dry * mix + body * BODY_OUT * br;
         }
 
         /* DC block */

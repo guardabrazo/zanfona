@@ -15,7 +15,7 @@
 
 /* the settings the knobs and the console reach, in milli-units of zf_params_t's floats */
 enum { ZP_PRESSURE, ZP_CHIEN, ZP_BRIGHT, ZP_DRONE, ZP_TROMP, ZP_BUZZ, ZP_MELODY, ZP_REVERB, ZP_RSIZE,
-       ZP_BODY, ZP_DELAY, ZP_DTIME, ZP_DFB, ZP_WHEEL, ZP_STROKE, ZP_DETUNE, ZP_VOLUME, ZP_WEIGHT, ZP_ROSIN, ZP_ROUGH, ZP_COUPLE, ZP_RATTLE, ZP_N };
+       ZP_BODY, ZP_DELAY, ZP_DTIME, ZP_DFB, ZP_WHEEL, ZP_STROKE, ZP_DETUNE, ZP_VOLUME, ZP_WEIGHT, ZP_ROSIN, ZP_ROUGH, ZP_COUPLE, ZP_RATTLE, ZP_ATTACK, ZP_SOFT, ZP_COTTON, ZP_N };
 static const struct {
     const char *name;
     uint16_t off, max, def;         /* offset in zf_params_t (ZP_CRANK: the estimator's inertia); range; default */
@@ -30,19 +30,22 @@ static const struct {
     {"MELODY", ZPO(melody_level), 1500, 1000},
     {"REVERB", ZPO(reverb_mix), 1000, 200},
     {"ROOM", ZPO(reverb_size), 1000, 500},
-    {"BODY", ZPO(body), 1000, 600},
+    {"BODY", ZPO(body), 1000, 850},
     {"DELAY", ZPO(delay_mix), 1000, 0},
     {"DTIME", ZPO(delay_time_s), 370, 300},
     {"DFEEDBACK", ZPO(delay_fb), 900, 350},
     {"WHEEL", ZPO(wheel_gain), 3000, 1000},
     {"STROKE", ZPO(stroke_gain), 3000, 0},
-    {"DETUNE", ZPO(detune_cents), 20000, 4000},
+    {"DETUNE", ZPO(detune_cents), 20000, 0},
     {"VOLUME", ZPO(volume), 1000, 800},
     {"WEIGHT", 0xFFFFu, 3000, 2000},   /* the wheel's inertia (dsp/crank.c) */
-    {"ROSIN", ZPO(rosin), 1000, 300},
-    {"ROUGH", ZPO(rough), 1000, 400},
+    {"ROSIN", ZPO(rosin), 1000, 150},
+    {"ROUGH", ZPO(rough), 1000, 200},
     {"COUPLE", ZPO(couple), 1000, 300},
     {"RATTLE", ZPO(rattle), 1000, 500},
+    {"ATTACK", ZPO(attack), 300, 40},      /* ms */
+    {"SOFT", ZPO(soft), 1000, 200},
+    {"COTTON", ZPO(cotton), 1000, 300},
 #undef ZPO
 };
 
@@ -52,7 +55,7 @@ static crank_t zf_cr __attribute__((section(".pool"), aligned(8)));
 static struct {
     volatile uint8_t on;               /* the engine plays (else Felucca's mix_block) */
     volatile uint8_t tuning;           /* main loop -> ISR */
-    volatile int8_t octave;            /* the keyboard: key k is MIDI 53 + k + 12 * octave */
+    volatile int8_t octave;            /* the whole instrument transposed, in octaves (-1..1) */
     volatile uint16_t par[ZP_N];       /* main loop -> ISR, milli-units */
     uint8_t tuning_now;                /* the ISR's */
     uint32_t r;                        /* the crank ring's reader (ISR) */
@@ -74,7 +77,7 @@ static void zfd_init(void)             /* at boot, before audio_init */
         zfd.par[i] = ZP[i].def;
     zfd.tuning = zfd.tuning_now = 0;
     zf_eng.p.strings_on = zf_tunings[0].on;
-    zfd.octave = 1;                     /* F4..G6: G/C's two octaves above the open G4 */
+    zfd.octave = 0;                     /* the whole instrument, in octaves: -1 a bass hurdy-gurdy */
     zfd.note = -1;
     zfd.r = crank.w;
     zfd.on = 1;
@@ -98,6 +101,7 @@ static void zfd_block(int32_t *out, uint32_t n)
         zf_eng.p.strings_on = zf_tunings[zfd.tuning_now].on;
     }
     zf_eng.p.tuning = zfd.tuning_now;
+    zf_eng.p.transpose = (float)(12 * zfd.octave);
 
     /* the crank: the edges the scan timestamped since the last block (TIMER5 nests in this ISR,
      * so read the time after them: no edge is newer than now) */
@@ -119,8 +123,8 @@ static void zfd_block(int32_t *out, uint32_t n)
         int k = 26, midi, open;
         while (k > 0 && !(notes & (1u << k)))
             k--;
-        midi = 53 + k + 12 * zfd.octave;
-        open = zf_tunings[zfd.tuning_now].midi[ZF_CHANT1];
+        midi = 65 + k + 12 * zfd.octave;   /* the keys F3..G5 sound F4..G6: two octaves over the open G4 */
+        open = zf_tunings[zfd.tuning_now].midi[ZF_CHANT1] + 12 * zfd.octave;
         semi = midi - open;
         zfd.note = (int16_t)(semi > 0 ? midi : -1);
     } else {

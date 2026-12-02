@@ -42,17 +42,19 @@ static inline float zm_exp2f(float x)
 
 static inline float zm_expf(float x) { return zm_exp2f(x * 1.44269504f); }
 
-/* log2 for x > 0: exponent bits plus a polynomial on the mantissa in [1,2) (|abs err| < 1e-4) */
+/* log2 for x > 0: the exponent bits, then the mantissa m in [1,2) by the atanh series:
+ * log2(m) = (2 / ln 2) (t + t^3/3 + t^5/5 + t^7/7 + t^9/9), t = (m - 1) / (m + 1) < 1/3 (|err| < 2e-6) */
 static inline float zm_log2f(float x)
 {
     union { float f; int32_t i; } u;
-    float e, m;
+    float e, m, t, t2;
     u.f = x;
     e = (float)(((u.i >> 23) & 0xFF) - 127);
     u.i = (u.i & 0x007FFFFF) | 0x3F800000;
     m = u.f;
-    return e + (-1.7417939f + m * (2.8212026f + m * (-1.4699568f + m * (0.44717955f +
-        m * -0.056570851f))));
+    t = (m - 1.0f) / (m + 1.0f);
+    t2 = t * t;
+    return e + 2.88539008f * t * (1.0f + t2 * (0.333333333f + t2 * (0.2f + t2 * (0.142857143f + t2 * 0.111111111f))));
 }
 
 static inline float zm_powf(float a, float b) { return zm_exp2f(b * zm_log2f(a)); }
