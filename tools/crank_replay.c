@@ -34,7 +34,7 @@ static int set_cfg(crank_cfg_t *c, const char *kv)
     v = atof(eq + 1);
 #define F(name) if (!strcmp(key, #name)) { c->name = (float)v; return 0; }
 #define I(name) if (!strcmp(key, #name)) { c->name = (int)v; return 0; }
-    I(detents) F(tau_s) F(window_s) I(tracker) F(ab_alpha) F(ab_beta) F(stop_k) F(stop_min_s) F(stop_max_s)
+    I(detents) F(bounce_s) F(tau_s) F(window_s) I(tracker) F(ab_alpha) F(ab_beta) F(stop_k) F(stop_min_s) F(stop_max_s)
     I(cal_enable) I(cal_rev) F(cal_rate) F(rev_rate) F(cal_steady) F(stroke_ratio) F(stroke_min_rps) F(stroke_fast_s)
     F(stroke_slow_s) F(stroke_refractory_s) F(stroke_floor_rps)
 #undef F
@@ -111,8 +111,8 @@ int main(int argc, char **argv)
         fprintf(stderr, "no events in %s\n", path);
         return 1;
     }
-    fprintf(stderr, "edges %u, skipped-state edges %u, strokes %u, %.2f s, cal %.3f %.3f %.3f %.3f\n",
-            c.edges, c.bad_edges, c.strokes, (double)(t - t0) / tick_hz, c.cal[0], c.cal[1],
+    fprintf(stderr, "edges %u, skipped-state edges %u, bounces %u, strokes %u, %.2f s, cal %.3f %.3f %.3f %.3f\n",
+            c.edges, c.bad_edges, c.bounces, c.strokes, (double)(t - t0) / tick_hz, c.cal[0], c.cal[1],
             c.cal[2], c.cal[3]);
     return 0;
 }

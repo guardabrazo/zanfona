@@ -29,6 +29,7 @@
 
 typedef struct {
     int detents;              /* detents per turn; 4 edges each */
+    float bounce_s;           /* a step back undone within this is contact bounce: both dropped */
     float tau_s;              /* output one-pole time constant (crank response) */
     float window_s;           /* speed over the last k edges spanning at least this (k a multiple of 4
                                  from 4 up: the state spacing cancels); 0 = per edge */
@@ -84,7 +85,9 @@ typedef struct {
     float since_stroke;
     float stroke;             /* this update: stroke strength (0 = none), cleared on the next update */
     float accel;              /* continuous: max(0, v_fast - v_slow) / max(v_slow, floor) */
-    uint32_t strokes, edges, bad_edges;
+    int pend, pend_s;         /* a step back held until bounce_s shows it is real */
+    uint32_t pend_t;
+    uint32_t strokes, edges, bad_edges, bounces;
 } crank_t;
 
 void crank_cfg_default(crank_cfg_t *cfg);

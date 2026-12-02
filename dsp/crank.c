@@ -11,6 +11,7 @@ static const int8_t GRAY_STATE[4] = {0, 1, 3, 2};
 void crank_cfg_default(crank_cfg_t *cfg)
 {
     cfg->detents = 24;               /* the FM-1 PRESETS encoder, counted 2026-12-02 */
+    cfg->bounce_s = 0.002f;           /* measured: bounces undo within 0.1-0.5 ms */
     cfg->tau_s = 0.015f;
     cfg->window_s = 0.025f;
     cfg->tracker = 0;
@@ -190,7 +191,7 @@ static float window_speed(crank_t *c, uint32_t t, float arc, float dt)
     return arc / dt;
 }
 
-void crank_edge(crank_t *c, uint32_t t, int s)
+static void edge_apply(crank_t *c, uint32_t t, int s)
 {
     int d, old = c->state;
     float arc;
@@ -261,10 +262,42 @@ void crank_edge(crank_t *c, uint32_t t, int s)
     c->edges++;
 }
 
+/* Contact bounce: the encoder flickers forward-back-forward within a fraction of a millisecond
+ * (measured on the FM-1). A step against the current direction is held; if the next edge undoes
+ * it within bounce_s, both are dropped, otherwise it is applied at its own time. */
+void crank_edge(crank_t *c, uint32_t t, int s)
+{
+    uint32_t win = (uint32_t)(c->cfg.bounce_s / c->tick_s);
+    int d;
+    s &= 3;
+    if (c->pend) {
+        c->pend = 0;
+        if (s == c->state && (uint32_t)(t - c->pend_t) <= win) {
+            c->bounces++;
+            return;
+        }
+        edge_apply(c, c->pend_t, c->pend_s);
+    }
+    if (c->have_state && c->dir && win) {
+        d = (GRAY_POS[s] - GRAY_POS[c->state]) & 3;
+        if ((d == 1 || d == 3) && (d == 1 ? 1 : -1) != c->dir) {
+            c->pend = 1;
+            c->pend_s = s;
+            c->pend_t = t;
+            return;
+        }
+    }
+    edge_apply(c, t, s);
+}
+
 void crank_update(crank_t *c, uint32_t t_now)
 {
     float dt_u = 0.0f, v, a;
     c->stroke = 0.0f;
+    if (c->pend && (uint32_t)(t_now - c->pend_t) > (uint32_t)(c->cfg.bounce_s / c->tick_s)) {
+        c->pend = 0;
+        edge_apply(c, c->pend_t, c->pend_s);
+    }
     if (c->have_upd)
         dt_u = (float)(uint32_t)(t_now - c->t_upd) * c->tick_s;
     c->t_upd = t_now;
@@ -275,14 +308,25 @@ void crank_update(crank_t *c, uint32_t t_now)
     } else {
         float idle = (float)(uint32_t)(t_now - c->t_edge) * c->tick_s;
         float arc = c->arc_nom * c->cal[c->state] * c->rev_cal[c->rev_i];
-        float tmo = c->cfg.stop_k * c->dt_last;
+        float tmo = c->cfg.stop_k * c->dt_last, cap = idle > 1e-6f ? arc / idle : 1e9f;
+        if (c->h_n >= 5) {
+            /* Judge by whole detent cycles: the knob snaps through a click and rests in it
+             * (measured: ~45 % of the cycle in state 0), so the last interval alone says little.
+             * Expect this state to last its share of the last cycle; cap the speed at what the
+             * 4-edge window would read if the next edge came right now. */
+            const int M = CRANK_HIST - 1;
+            float cyc = (float)(uint32_t)(c->t_edge - c->h_t[(c->h_i - 4) & M]) * c->tick_s;
+            float span = (float)(uint32_t)(t_now - c->h_t[(c->h_i - 3) & M]) * c->tick_s;
+            tmo = c->cfg.stop_k * 0.25f * cyc * c->cal[c->state];
+            cap = (c->h_arc[c->h_i] + c->h_arc[(c->h_i - 1) & M] + c->h_arc[(c->h_i - 2) & M] + arc) / span;
+        }
         if (tmo < c->cfg.stop_min_s)
             tmo = c->cfg.stop_min_s;
         if (tmo > c->cfg.stop_max_s)
             tmo = c->cfg.stop_max_s;
         v = c->cfg.tracker ? c->ab_v : c->v_edge;
-        if (idle > 1e-6f && v > arc / idle)
-            v = arc / idle;                /* no faster than reaching the next edge just now */
+        if (v > cap)
+            v = cap;                       /* no faster than reaching the next edge just now */
         if (idle > tmo || c->dt_last == 0.0f) {
             v = 0.0f;                      /* stopped (or only one edge so far) */
             if (idle > tmo) {
