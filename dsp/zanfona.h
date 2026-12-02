@@ -48,6 +48,7 @@ typedef struct {
     float stroke_gain;       /* extra chien drive from the crank's acceleration (0 = physics only) */
     int tuning;              /* index into zf_tunings */
     float transpose;         /* semitones, whole instrument */
+    float melody_transpose;  /* semitones, the melody strings only (the drones stay) */
     uint8_t strings_on;      /* bit per string: engaged on the wheel */
     float detune_cents;      /* chanterelle 2 against 1 */
     float attack;            /* s: a new melody note slides in and swells over about this long */

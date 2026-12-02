@@ -45,7 +45,7 @@ static int set_param(zf_params_t *p, const char *kv)
     v = (float)atof(eq + 1);
 #define F(name) if (!strcmp(key, #name)) { p->name = v; return 0; }
 #define I(name) if (!strcmp(key, #name)) { p->name = (int)v; return 0; }
-    F(pressure) F(chien) F(wheel_gain) F(stroke_gain) I(tuning) F(transpose) I(strings_on) F(detune_cents) F(attack)
+    F(pressure) F(chien) F(wheel_gain) F(stroke_gain) I(tuning) F(transpose) F(melody_transpose) I(strings_on) F(detune_cents) F(attack)
     F(bridge_pos) F(bridge_track) F(brightness) F(cotton) F(soft) F(rosin) F(rough) F(couple) F(rattle) F(melody_level) F(drone_level) F(tromp_level) F(buzz_level) F(body)
     F(delay_mix) F(delay_time_s) F(delay_fb) F(reverb_mix) F(reverb_size) F(volume)
 #undef F

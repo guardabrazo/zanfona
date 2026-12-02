@@ -7,7 +7,7 @@
  *   ALGORITHM  chien threshold                          K2  drones level
  *   PRESETS    the crank                                K3  buzz (chien) level
  *   MASTER     volume                                   K4  reverb
- *   OCT- OCT+  the whole instrument down / up an octave  HOME  next tuning
+ *   OCT- OCT+  the melody down / up an octave (the drones stay)   HOME  next tuning
  * (Phase 3: a minimal page. The drawing of the instrument comes in Phase 4.) */
 #if ZANFONA
 
@@ -120,7 +120,7 @@ static void zfd_ui(void)
         zfd.par[k] = (uint16_t)(v < 0 ? 0 : v > (int32_t)ZP[k].max ? ZP[k].max : v);
         zfu.shown = (uint8_t)k;
     }
-    if ((press & dn) && !(btn & up) && zfd.octave > -1)     /* -1: a bass hurdy-gurdy (its G1 still fits) */
+    if ((press & dn) && !(btn & up) && zfd.octave > -1)     /* -1: the melody from G3 */
         zfd.octave--;
     if ((press & up) && !(btn & dn) && zfd.octave < 1)
         zfd.octave++;

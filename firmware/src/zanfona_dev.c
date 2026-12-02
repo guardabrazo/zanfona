@@ -55,7 +55,7 @@ static crank_t zf_cr __attribute__((section(".pool"), aligned(8)));
 static struct {
     volatile uint8_t on;               /* the engine plays (else Felucca's mix_block) */
     volatile uint8_t tuning;           /* main loop -> ISR */
-    volatile int8_t octave;            /* the whole instrument transposed, in octaves (-1..1) */
+    volatile int8_t octave;            /* the melody strings transposed, in octaves (-1..1); the drones stay */
     volatile uint16_t par[ZP_N];       /* main loop -> ISR, milli-units */
     uint8_t tuning_now;                /* the ISR's */
     uint32_t r;                        /* the crank ring's reader (ISR) */
@@ -77,7 +77,7 @@ static void zfd_init(void)             /* at boot, before audio_init */
         zfd.par[i] = ZP[i].def;
     zfd.tuning = zfd.tuning_now = 1;   /* G/C in G (dsp/zanfona.c) */
     zf_eng.p.strings_on = zf_tunings[1].on;
-    zfd.octave = 0;                     /* the whole instrument, in octaves: -1 a bass hurdy-gurdy */
+    zfd.octave = 0;                     /* the melody, in octaves: -1 plays down to G3 over the G2/G3 drones */
     zfd.note = -1;
     zfd.r = crank.w;
     zfd.on = 1;
@@ -101,7 +101,8 @@ static void zfd_block(int32_t *out, uint32_t n)
         zf_eng.p.strings_on = zf_tunings[zfd.tuning_now].on;
     }
     zf_eng.p.tuning = zfd.tuning_now;
-    zf_eng.p.transpose = (float)(12 * zfd.octave);
+    zf_eng.p.transpose = 0.0f;
+    zf_eng.p.melody_transpose = (float)(12 * zfd.octave);
 
     /* the crank: the edges the scan timestamped since the last block (TIMER5 nests in this ISR,
      * so read the time after them: no edge is newer than now) */

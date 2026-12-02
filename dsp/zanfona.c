@@ -58,6 +58,7 @@ void zf_params_default(zf_params_t *p)
     p->stroke_gain = 0.0f;
     p->tuning = 1;                  /* G/C in G: the set-up of the recorded solo the user chose */
     p->transpose = 0.0f;
+    p->melody_transpose = 0.0f;
     p->strings_on = zf_tunings[1].on;
     p->detune_cents = 0.0f;         /* 4 beat like a chorus LFO (heard on the device) */
     p->attack = 0.04f;
@@ -188,6 +189,8 @@ void zf_control(zf_t *zf, float speed_rps, float accel)
         }
         while (i > ZF_CHANT2 && open < 36.0f)     /* no drone below C2: G1 does not speak (measured) */
             open += 12.0f;
+        if (i <= ZF_CHANT2)
+            open += p->melody_transpose;    /* (the drones were tuned to the untransposed one) */
         note = open;
         if (i == ZF_CHANT1 || i == ZF_CHANT2)
             note += (float)semi;
