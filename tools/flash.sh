@@ -61,6 +61,14 @@ check_pkg() {
 }
 
 MF="$(find_mflasher)"
+
+# The writes need the unit in download mode. A running unit (stock, Felucca or Zanfona) is sent
+# there over USB MIDI; one already in download mode makes this fail harmlessly, and the next
+# step then finds it.
+to_download_mode() {
+    echo "== Switching the unit to download mode (if it is running)"
+    "$MF" download-mode || echo "   (not switched: already in download mode, or not found; going on)"
+}
 cmd="${1:-}"
 [ -n "$cmd" ] || { sed -n '3,10p' "$0"; exit 2; }
 shift
@@ -68,10 +76,11 @@ shift
 case "$cmd" in
     info)          "$MF" info ;;
     download-mode) "$MF" download-mode "$@" ;;
-    backup)        backup ;;
+    backup)        to_download_mode; backup ;;
     install|stock)
         [ $# -ge 1 ] || { echo "usage: $0 $cmd PKG.fwsc" >&2; exit 2; }
         check_pkg "$1"
+        to_download_mode
         "$MF" info
         backup
         confirm "About to WRITE $1 to the FM-1 (M-Flasher shows the plan next and asks again)."
@@ -82,6 +91,7 @@ case "$cmd" in
         [ $# -ge 1 ] || { echo "usage: $0 restore BACKUP.bin" >&2; exit 2; }
         [ -f "$1" ] || { echo "No such backup: $1" >&2; exit 2; }
         shasum -a 256 "$1"
+        to_download_mode
         confirm "About to RESTORE the full backup $1 to the FM-1."
         "$MF" restore "$1" --restart
         ;;
