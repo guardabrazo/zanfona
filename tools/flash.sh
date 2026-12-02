@@ -13,7 +13,7 @@
 # the plan (what changes). Never pass --yes from scripts. M-Flasher verifies every write;
 # after a write this script reads the unit again (info) as a check.
 #
-# M-Flasher location: $MFLASHER, else `m-flasher` on PATH, else the macOS app.
+# M-Flasher location: $MFLASHER, else `m-flasher` on PATH, else the macOS app (Applications, or its disk image mounted).
 # On macOS M-Flasher asks for the admin password (root helper for USB); run from a
 # local Terminal, not over SSH.
 set -eu
@@ -24,8 +24,9 @@ BACKUPS="$ROOT/backups"
 find_mflasher() {
     if [ -n "${MFLASHER:-}" ]; then echo "$MFLASHER"; return; fi
     if command -v m-flasher >/dev/null 2>&1; then command -v m-flasher; return; fi
-    app="/Applications/M-Flasher.app/Contents/MacOS/M-Flasher"
-    if [ -x "$app" ]; then echo "$app"; return; fi
+    for app in "/Applications/M-Flasher.app" "$HOME/Applications/M-Flasher.app" /Volumes/M-Flasher*/M-Flasher.app; do
+        if [ -x "$app/Contents/MacOS/M-Flasher" ]; then echo "$app/Contents/MacOS/M-Flasher"; return; fi
+    done
     echo "M-Flasher not found. Install it from https://jvitkauskas.github.io/m-apps/flasher/" >&2
     echo "or set MFLASHER=/path/to/m-flasher" >&2
     exit 2
