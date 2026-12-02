@@ -38,7 +38,7 @@ static const struct {
     {"STROKE", ZPO(stroke_gain), 3000, 0},
     {"DETUNE", ZPO(detune_cents), 20000, 4000},
     {"VOLUME", ZPO(volume), 1000, 800},
-    {"WEIGHT", 0xFFFFu, 3000, 1000},   /* the wheel's inertia (dsp/crank.c) */
+    {"WEIGHT", 0xFFFFu, 3000, 2000},   /* the wheel's inertia (dsp/crank.c) */
 #undef ZPO
 };
 

@@ -14,7 +14,7 @@ void crank_cfg_default(crank_cfg_t *cfg)
     cfg->bounce_s = 0.002f;           /* measured: bounces undo within 0.1-0.5 ms */
     cfg->tau_s = 0.015f;
     cfg->tau_stop_s = 0.005f;
-    cfg->inertia = 1.0f;             /* slow-take pulsing 7.3 % -> 4.0 %, stops unchanged (2026-12-02) */
+    cfg->inertia = 2.0f;             /* chosen by ear on the device over 0 and 1 (2026-12-02); slow-take pulsing 7.3 % -> ~2.5 % */
     cfg->window_s = 0.025f;
     cfg->tracker = 0;
     cfg->ab_alpha = 0.5f;
