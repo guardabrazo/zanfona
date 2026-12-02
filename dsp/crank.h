@@ -31,6 +31,7 @@ typedef struct {
     int detents;              /* detents per turn; 4 edges each */
     float bounce_s;           /* a step back undone within this is contact bounce: both dropped */
     float tau_s;              /* output one-pole time constant (crank response) */
+    float tau_stop_s;         /* the same once stopped (a quick release) */
     float window_s;           /* speed over the last k edges spanning at least this (k a multiple of 4
                                  from 4 up: the state spacing cancels); 0 = per edge */
     int tracker;              /* 0: per-edge speed; 1: alpha-beta tracker */

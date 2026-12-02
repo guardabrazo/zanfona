@@ -13,13 +13,14 @@ void crank_cfg_default(crank_cfg_t *cfg)
     cfg->detents = 24;               /* the FM-1 PRESETS encoder, counted 2026-12-02 */
     cfg->bounce_s = 0.002f;           /* measured: bounces undo within 0.1-0.5 ms */
     cfg->tau_s = 0.015f;
+    cfg->tau_stop_s = 0.005f;
     cfg->window_s = 0.025f;
     cfg->tracker = 0;
     cfg->ab_alpha = 0.5f;
     cfg->ab_beta = 0.1f;
     cfg->stop_k = 6.0f;
     cfg->stop_min_s = 0.030f;
-    cfg->stop_max_s = 0.150f;
+    cfg->stop_max_s = 0.120f;
     cfg->cal_enable = 1;
     cfg->cal_rate = 0.01f;
     cfg->cal_rev = 1;
@@ -340,7 +341,8 @@ void crank_update(crank_t *c, uint32_t t_now)
         c->v_raw = v;
     }
 
-    a = dt_u > 0.0f ? 1.0f - expf(-dt_u / c->cfg.tau_s) : 1.0f;
+    /* stopped: release with tau_stop_s, so the stop is heard promptly after the timeout */
+    a = dt_u > 0.0f ? 1.0f - expf(-dt_u / (c->have_edge ? c->cfg.tau_s : c->cfg.tau_stop_s)) : 1.0f;
     c->speed += a * (c->v_raw - c->speed);
     if (c->speed < 1e-4f && c->v_raw == 0.0f)
         c->speed = 0.0f;
