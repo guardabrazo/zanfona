@@ -64,7 +64,7 @@ So the left group is **three encoders plus the MASTER potentiometer**, not three
 | Encoder wiring | Read through the key matrix: A/B on two adjacent columns, row PA0 (encoders 0–5) or PB7 (encoder 6, alone on its row) | Source: `fm1_input.h:177-188` |
 | Encoder read now | Polled from TIMER5 at 10 kHz, one matrix column per tick, so a given encoder pin is sampled once per **11-tick frame ≈ 1.1 ms**. Decoded once per frame with the stock tables, rounded to whole detents, good to ~300 clicks/s. No edge timestamps. | Source: `fm1_input.h:13-44`, decoder `fm1__frame()` `fm1_input.h:383-436`, API `fm1_enc_take()` |
 | Pulses per detent | **4 quadrature transitions per detent**; the knob rests in one state | Source: `fm1_input.h:31-33` ("M0g" measurement) |
-| Detents per turn | **TO VERIFY** (count clicks per turn; Phase 1 edge log) |  |
+| Detents per turn | **24** (so 96 quadrature edges per turn) | Measured: counted by hand on our unit, 2026-12-02 (PRESETS). The edge logs will confirm it. |
 | Acceleration | Not in the driver; a UI option (MENU > KNOB ACCEL, off by default) | Source: `src/ui_input.c:480-491` |
 | Keys | 27 note keys F3..G5 (ids 14..40) + 14 buttons (ids 0..13), 11×6 diode matrix behind 2×74HC595 (PA4 SER, PA3 SRCLK, PA1 RCLK), rows PA0, PA5–PA8, PB7 | Source: `fm1_input.h:6-9,172-193` |
 | Key debounce | press after 2 frames, release after 8 | Source: `fm1_input.h:134-135` |

@@ -10,7 +10,7 @@ static const int8_t GRAY_STATE[4] = {0, 1, 3, 2};
 
 void crank_cfg_default(crank_cfg_t *cfg)
 {
-    cfg->detents = 20;
+    cfg->detents = 24;               /* the FM-1 PRESETS encoder, counted 2026-12-02 */
     cfg->tau_s = 0.015f;
     cfg->window_s = 0.025f;
     cfg->tracker = 0;

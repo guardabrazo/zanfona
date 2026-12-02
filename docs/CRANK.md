@@ -78,7 +78,7 @@ Each step is a setting (`--set name=value`):
 
 | Setting | Default | |
 | --- | --- | --- |
-| `detents` | 20 | clicks per turn (4 edges each). **Set it from your count.** |
+| `detents` | 24 | clicks per turn (4 edges each): 24 on our unit, counted by hand |
 | `window_s` | 0.025 | speed over the last k edges spanning at least this long; k is a multiple of 4, so the uneven spacing of the four quadrature states cancels. 0 = per edge |
 | `tau_s` | 0.015 | final one-pole smoothing: the "crank response" knob |
 | `tracker`, `ab_alpha`, `ab_beta` | 0, 0.5, 0.1 | optional alpha-beta tracker on the edge positions instead of the window |
