@@ -28,8 +28,9 @@ enum { CRANK_SCAN = 0, CRANK_TEST = 1, CRANK_FAST = 2 };
 static struct {
     uint32_t t[CRANK_RING];
     uint8_t s[CRANK_RING];
-    volatile uint32_t w, r;            /* ISR writes w, the main loop r */
-    volatile uint32_t overflow;
+    volatile uint32_t w;               /* the ISR always writes; each reader keeps its own index */
+    uint32_t r;                        /* the console stream's reader (main loop) */
+    volatile uint32_t overflow;        /* edges the stream missed (it fell more than a ring behind) */
     volatile uint8_t mode;
     uint8_t a, b, state, started;
     uint8_t flip;
@@ -38,9 +39,11 @@ static struct {
     volatile uint32_t edges, agree, disagree, stray, extra_n;
 } crank;
 
-static uint32_t crank_extra(uint32_t n)
+/* held: a key on column 0 or 1 is down. Pulling output 11/12 then could make it read on column n
+ * too (a ghost note), so the extra read is skipped while it is held */
+static uint32_t crank_extra(uint32_t n, uint32_t held)
 {
-    if (crank.mode == CRANK_SCAN) {
+    if (crank.mode == CRANK_SCAN || held) {
         crank.sel[n] = 0;
         return 0;
     }
@@ -60,10 +63,6 @@ static void crank_push(uint32_t t)
         return;
     }
     crank.edges++;
-    if (crank.w - crank.r >= CRANK_RING) {
-        crank.overflow++;
-        return;
-    }
     crank.t[crank.w & (CRANK_RING - 1u)] = t;
     crank.s[crank.w & (CRANK_RING - 1u)] = (uint8_t)s;
     CRANK_PUBLISH();
@@ -111,4 +110,4 @@ static void crank_sample(uint32_t p, uint32_t rows, uint32_t t)
 }
 
 #define FM1_CRANK_SAMPLE(p, rows, t) crank_sample((p), (rows), (t))
-#define FM1_CRANK_EXTRA(n) crank_extra(n)
+#define FM1_CRANK_EXTRA(n) crank_extra((n), (fm1_in.raw[0] | fm1_in.raw[1]) & 0x1Fu)

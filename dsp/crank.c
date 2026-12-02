@@ -2,7 +2,7 @@
  * Copyright (C) 2026 Zanfoña contributors */
 /* Crank speed estimator. See crank.h for the pipeline. */
 #include "crank.h"
-#include <math.h>
+#include "zmath.h"     /* no libm on the device */
 
 /* Gray order of the states A<<1|B going one way: 00 01 11 10 */
 static const int8_t GRAY_POS[4] = {0, 1, 3, 2};
@@ -342,7 +342,7 @@ void crank_update(crank_t *c, uint32_t t_now)
     }
 
     /* stopped: release with tau_stop_s, so the stop is heard promptly after the timeout */
-    a = dt_u > 0.0f ? 1.0f - expf(-dt_u / (c->have_edge ? c->cfg.tau_s : c->cfg.tau_stop_s)) : 1.0f;
+    a = dt_u > 0.0f ? 1.0f - zm_expf(-dt_u / (c->have_edge ? c->cfg.tau_s : c->cfg.tau_stop_s)) : 1.0f;
     c->speed += a * (c->v_raw - c->speed);
     if (c->speed < 1e-4f && c->v_raw == 0.0f)
         c->speed = 0.0f;
@@ -355,13 +355,13 @@ void crank_update(crank_t *c, uint32_t t_now)
             c->ang_u = lo;
         if (c->ang_u > hi)
             c->ang_u = hi;
-        c->angle = c->ang_u - floorf(c->ang_u);
+        c->angle = c->ang_u - zm_floorf(c->ang_u);
     }
 
     /* wrist strokes */
     if (dt_u > 0.0f) {
-        float af = 1.0f - expf(-dt_u / c->cfg.stroke_fast_s);
-        float as = 1.0f - expf(-dt_u / c->cfg.stroke_slow_s);
+        float af = 1.0f - zm_expf(-dt_u / c->cfg.stroke_fast_s);
+        float as = 1.0f - zm_expf(-dt_u / c->cfg.stroke_slow_s);
         float floor_v = c->cfg.stroke_floor_rps;
         c->v_fast += af * (c->v_raw - c->v_fast);
         c->v_slow += as * (c->v_raw - c->v_slow);

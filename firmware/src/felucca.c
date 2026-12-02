@@ -16,6 +16,9 @@
 #ifndef FELUCCA_OTA_DRYRUN
 #define FELUCCA_OTA_DRYRUN 0     /* 1 = stage, ask "success", then undo: no record, no reset */
 #endif
+#ifndef ZANFONA
+#define ZANFONA 1                /* Zanfoña: the hurdy-gurdy engine plays (zanfona_dev.c); 0: Felucca */
+#endif
 #ifndef FELUCCA_CDC
 #define FELUCCA_CDC 1            /* USB CDC-ACM serial console */
 #endif
@@ -104,6 +107,7 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #endif
 #include "song_chain.c"
 #include "seq.c"
+#include "zanfona_dev.c"       /* Zanfoña: the engine in the audio ISR (before audio.c) */
 #include "audio.c"
 
 /* -------------------------------------------------------------- UI --- */
@@ -136,4 +140,5 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #endif
 #include "keytouch.c"           /* 1.8 AFTERTOUCH: the keys' pressure (MPL-2.0, from fm1-base) */
 #include "master.c"              /* the MASTER pot (#137: read before the audio starts) */
+#include "zanfona_ui.c"          /* Zanfoña: knobs, buttons, screen, `zf` (the main loop) */
 #include "main.c"

@@ -41,7 +41,12 @@ static __attribute__((noinline)) void uac_tap_q15(int32_t *out, uint32_t n)
 static void audio_block(int32_t *out, uint32_t n)       /* mix (fx.c), then Q15 -> 24 bit */
 {
     uint32_t i;
-    mix_block(out, n);
+#if ZANFONA
+    if (zfd.on)
+        zfd_block(out, n);                              /* Zanfoña (zanfona_dev.c) */
+    else
+#endif
+        mix_block(out, n);
 #if FELUCCA_UAC
     if (uac.feed)                                       /* the USB audio input: the same master output */
         uac_tap_q15(out, n);

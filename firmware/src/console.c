@@ -367,11 +367,14 @@ static void con_at(void)
 }
 
 static void con_crank(const char *p);                   /* Zanfoña, crank_con.c */
+#if ZANFONA
+static void con_zf(const char *p);                      /* Zanfoña, zanfona_ui.c */
+#endif
 
 static void con_exec(const char *p)
 {
     if (con_word(&p, "help") || con_word(&p, "?"))
-        con_puts("status  dbg  inp  at  crash  params  memr ADDR [LEN]  flr OFF [LEN]  uboot yes\r\ncrank [scan|test|fast|zero|stream]\r\n");
+        con_puts("status  dbg  inp  at  crash  params  memr ADDR [LEN]  flr OFF [LEN]  uboot yes\r\ncrank [scan|test|fast|zero|stream]  zf [on|off|zero|tuning N|set NAME MILLI]\r\n");
     else if (con_word(&p, "status"))
         con_status();
     else if (con_word(&p, "dbg"))
@@ -382,6 +385,10 @@ static void con_exec(const char *p)
         con_inp();
     else if (con_word(&p, "crank"))
         con_crank(p);
+#if ZANFONA
+    else if (con_word(&p, "zf"))
+        con_zf(p);
+#endif
     else if (con_word(&p, "at"))
         con_at();
     else if (con_word(&p, "params"))

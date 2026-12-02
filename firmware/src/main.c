@@ -130,6 +130,11 @@ static void fm1_main(void)
     fm1_adc_init();
     panel_init();
     felucca_init();
+#if ZANFONA
+    zfd_init();                               /* Zanfoña: the engine plays from the start (zanfona_dev.c) */
+    if (bootguard.failed)
+        zfd.on = 0;                           /* the last boot died in its first 30 s: Felucca, `zf on` to retry */
+#endif
     master_boot();
     kb_boot_hold = 1;                         /* #137: no notes from the keys before the UI (seq.c keyboard_block) */
 #if FELUCCA_CPU2
@@ -257,14 +262,25 @@ static void fm1_main(void)
         felucca_dbg.page = ui.page;
         felucca_dbg.home = ui.home;
         felucca_dbg.stage = 1;
-        ui_input();
-        settings_poll();                              /* queued settings save: only while stopped */
-        autosave_poll();                              /* (1.2) the music, stopped and idle: project.c */
-        felucca_dbg.stage = 2;
-        ui_leds();
-        ui_draw();
+#if ZANFONA
+        if (zfd.on) {
+            zfd_ui();                                 /* Zanfoña: its knobs and page (zanfona_ui.c) */
+        } else
+#endif
+        {
+            ui_input();
+            settings_poll();                          /* queued settings save: only while stopped */
+            autosave_poll();                          /* (1.2) the music, stopped and idle: project.c */
+            felucca_dbg.stage = 2;
+            ui_leds();
+            ui_draw();
+        }
         felucca_dbg.stage = 9;
         while (fm1_ms - m < 15u) {                               /* ~60 UI frames/s at most */
+#if ZANFONA
+            if (zfd.on)
+                continue;
+#endif
             ui_input();
 #if FELUCCA_OTA
             ed_service();                       /* editor replies without waiting for the next frame */

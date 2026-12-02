@@ -61,6 +61,10 @@ static void crank_stream_task(void)                     /* main loop, after cdc_
         crank_st.on = 0;
         return;
     }
+    if (crank.w - crank.r > CRANK_RING) {              /* fell a ring behind: the oldest are gone */
+        crank.overflow += crank.w - crank.r - CRANK_RING;
+        crank.r = crank.w - CRANK_RING;
+    }
     while (crank.r != crank.w && crank_room() > 32u) {
         uint32_t i = crank.r & (CRANK_RING - 1u);
         uint32_t t = crank.t[i], s = crank.s[i];
