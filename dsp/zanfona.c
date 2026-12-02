@@ -23,9 +23,11 @@
 const zf_tuning_t zf_tunings[] = {
     /*                chant1 chant2 tromp mouche bourdon gros-bourdon */
     {"G/C", {67, 67, 60, 55, 48, 43}, ON(ZF_CHANT1) | ON(ZF_CHANT2) | ON(ZF_TROMP) | ON(ZF_BOURDON)},
-    /* in G, fitted to a recorded solo the user chose: gros bourdon G2, mouche G3 and the trompette
-     * on G4 (a sourced option, docs/TUNINGS.md: the solo keeps G4 at -5 dB re G2 under the melody) */
-    {"G/C in G", {67, 67, 67, 55, 48, 43}, ON(ZF_CHANT1) | ON(ZF_CHANT2) | ON(ZF_TROMP) | ON(ZF_MOUCHE) | ON(ZF_GBOURDON)},
+    /* in G, fitted to a recorded solo the user chose (a modern instrument, as Cordiola's G/C in
+     * docs/TUNINGS.md): chanterelles in octaves G4 + G3 (every melody note sounds in both; their
+     * levels move together in the solo), gros bourdon G2, mouche G3 and the trompette on G4 (the
+     * solo keeps G4 at -5 dB re G2 under the melody) */
+    {"G/C in G", {67, 55, 67, 55, 48, 43}, ON(ZF_CHANT1) | ON(ZF_CHANT2) | ON(ZF_TROMP) | ON(ZF_MOUCHE) | ON(ZF_GBOURDON)},
     {"D/G", {74, 62, 62, 55, 50, 43}, ON(ZF_CHANT1) | ON(ZF_CHANT2) | ON(ZF_TROMP) | ON(ZF_BOURDON)},
 };
 const int zf_ntunings = (int)(sizeof zf_tunings / sizeof zf_tunings[0]);
@@ -81,7 +83,7 @@ void zf_params_default(zf_params_t *p)
     p->rough = 0.2f;
     p->couple = 0.0f;               /* at 0.3 the drones swelled and dipped up to 17 dB with the melody note */
     p->rattle = 0.5f;
-    p->melody_level = 0.42f;        /* the recorded solo: the melody about level with the low G drone */
+    p->melody_level = 0.7f;         /* the recorded solo: the melody about level with the low G drone */
     p->drone_level = 0.6f;
     p->tromp_level = 1.5f;          /* on G4 (G/C in G): the recorded solo's steady G4 */
     p->buzz_level = 0.8f;

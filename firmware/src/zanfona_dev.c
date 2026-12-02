@@ -27,7 +27,7 @@ static const struct {
     {"DRONES", ZPO(drone_level), 1500, 600},
     {"TROMPETTE", ZPO(tromp_level), 3000, 1500},   /* on G4 in G/C in G: the recorded solo's steady G4 */
     {"BUZZ", ZPO(buzz_level), 2000, 800},
-    {"MELODY", ZPO(melody_level), 1500, 420},
+    {"MELODY", ZPO(melody_level), 1500, 700},
     {"REVERB", ZPO(reverb_mix), 1000, 200},
     {"ROOM", ZPO(reverb_size), 1000, 500},
     {"BODY", ZPO(body), 1000, 850},
