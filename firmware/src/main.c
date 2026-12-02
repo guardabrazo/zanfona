@@ -250,6 +250,7 @@ static void fm1_main(void)
             fm1_enter_uboot();
         }
 #if FELUCCA_CDC
+        crank_stream_task();                          /* Zanfoña (before cdc_task: a typed key stops it) */
         cdc_task();
 #endif
         felucca_dbg.ui_frames++;

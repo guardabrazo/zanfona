@@ -213,6 +213,16 @@ static uint8_t fm1_led_mid[FM1_NCOL];      /* a steady mid level (see top): lit 
 #ifndef FM1_INPUT_LED_OK
 #define FM1_INPUT_LED_OK(col, rowbit) 1
 #endif
+/* Zanfoña crank hooks (2026, GPL app side in src/crank_hw.c):
+ *   FM1_CRANK_SAMPLE(p, rows, t)  the rows of column p just read (before the debounce), at TIMER4 tick t
+ *   FM1_CRANK_EXTRA(n)            extra 595 outputs (bit mask) to pull low with column n's word; it is
+ *                                 called only for columns n >= 2, whose word never uses bits 11..15 */
+#ifndef FM1_CRANK_SAMPLE
+#define FM1_CRANK_SAMPLE(p, rows, t) ((void)0)
+#endif
+#ifndef FM1_CRANK_EXTRA
+#define FM1_CRANK_EXTRA(n) 0u
+#endif
 static volatile struct {
     uint16_t con;                /* the conversion's clock / start delay (FM1_ADC_CON); 0 = analog off */
     uint8_t drive;               /* a held key read with its row driven (FM1_INPUT_DRIVE) */
@@ -660,6 +670,8 @@ static void fm1_input_tick(void)
     uint32_t t0 = fm1_ticks(), g = t0 - fm1_in_stat.last, b = 0;
     uint32_t w = 0xFFFFu ^ (1u << n) ^ (n < 2u ? 1u << (11u + n) : 0u), lit, dim = 0, k = fm1__dim_k;
     uint32_t br = 0, kb = 0;
+    if (n >= 2u)
+        w &= ~(uint32_t)FM1_CRANK_EXTRA(n);
     if (fm1_an.pend)                               /* the conversion started last tick, on column p */
         fm1__an_take();
     fm1__led_lines(0);
@@ -673,6 +685,9 @@ static void fm1_input_tick(void)
     if (g > fm1_in_stat.on_max[p])
         fm1_in_stat.on_max[p] = g;
     fm1_in.raw[p] = (uint8_t)fm1__rows();          /* column p has been latched one tick (the lines dark) */
+    FM1_CRANK_SAMPLE(p, fm1_in.raw[p], t0);
+    if (p >= 2u)
+        fm1_in.raw[p] &= 0x1Fu;                    /* (PB7 on columns >= 2: only the crank's extra outputs) */
     if (p == 0u)
         fm1__breath_frame();
     lit = FM1__LIT(p);                             /* (a lit frame: as lit) */

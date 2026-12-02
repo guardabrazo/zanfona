@@ -75,6 +75,7 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #define C1_WAIT() c1_wait()
 #endif
 #include "keytouch.h"        /* 1.8 AFTERTOUCH: the scan's hooks (MPL-2.0, from fm1-base), before fm1_input.h */
+#include "crank_hw.c"         /* Zanfoña: the crank sampler, the scan hooks (before fm1_input.h) */
 #include "fm1_input.h"
 #include "fm1_timer.h"
 #include "fm1_audio.h"
@@ -131,6 +132,7 @@ static __attribute__((noinline)) int c1_wait(void) { return fm1_cpu1_wait(); }  
 #endif
 #if FELUCCA_CDC
 #include "console.c"
+#include "crank_con.c"         /* Zanfoña: crank status and edge stream */
 #endif
 #include "keytouch.c"           /* 1.8 AFTERTOUCH: the keys' pressure (MPL-2.0, from fm1-base) */
 #include "master.c"              /* the MASTER pot (#137: read before the audio starts) */
