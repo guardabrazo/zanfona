@@ -7,6 +7,12 @@
 #ifndef BODY_LOW
 #define BODY_LOW 1.5f               /* the broad low body mode's gain */
 #endif
+#ifndef SYMP_IN
+#define SYMP_IN 0.0035f             /* the bridge's drive into the sympathetic strings: at 0.3, -19 dB under the playing, -28 after */
+#endif
+#ifndef SYMP_OUT
+#define SYMP_OUT 1.0f
+#endif
 #ifndef DRONE_DK
 #define DRONE_DK 0.06f              /* one-pole coefficient, ~430 Hz at 44.1 kHz, twice */
 #endif
@@ -85,6 +91,11 @@ void zf_params_default(zf_params_t *p)
     p->rattle = 0.5f;
     p->melody_level = 0.7f;         /* the recorded solo: the melody about level with the low G drone */
     p->drone_level = 0.6f;
+    p->mouche_level = 1.0f;
+    p->bourdon_level = 1.0f;
+    p->symp_level = 0.3f;
+    p->body_size = 0.5f;
+    p->body_wood = 0.5f;
     p->tromp_level = 1.5f;          /* on G4 (G/C in G): the recorded solo's steady G4 */
     p->buzz_level = 0.8f;
     p->body = 0.85f;                /* the sound reaches us through the body; 1: only through it */
@@ -94,6 +105,24 @@ void zf_params_default(zf_params_t *p)
     p->reverb_mix = 0.2f;
     p->reverb_size = 0.5f;
     p->volume = 0.8f;
+}
+
+/* the body's modes for its size and wood: size moves them all (a bigger box, lower), wood their damping */
+static void body_set(zf_t *zf)
+{
+    float bf[ZF_BODY_MODES], bbw[ZF_BODY_MODES], bg[ZF_BODY_MODES], fs = zf->fs;
+    float size = zm_clampf(zf->p.body_size, 0.0f, 1.0f), wood = zm_clampf(zf->p.body_wood, 0.0f, 1.0f);
+    float fk = zm_exp2f((0.5f - size) * 0.8f), qk = zm_exp2f((wood - 0.5f) * 1.6f);   /* x0.76..1.32; Q x0.57..1.74 */
+    int i;
+    body_modes(bf, bbw, bg);
+    for (i = 0; i < ZF_BODY_MODES; i++) {
+        float f = bf[i] * fk, r = zm_expf(-ZM_PI * bbw[i] * fk / qk / fs), ff = f < 0.45f * fs ? f : 0.45f * fs;
+        zf->body.a1[i] = 2.0f * r * zm_cosf(2.0f * ZM_PI * ff / fs);
+        zf->body.a2[i] = r * r;
+        zf->body.g[i] = bg[i] * 0.5f * (1.0f - r * r);    /* band-pass x - x[n-2]: peak gain ~g */
+    }
+    zf->body_size_now = size;
+    zf->body_wood_now = wood;
 }
 
 static float midi_period(float fs, float midi)
@@ -110,16 +139,7 @@ void zf_init(zf_t *zf, float fs)
     zf->fs = fs;
     zf->rng = 0x9E3779B9u;
     zf_params_default(&zf->p);
-    {
-        float bf[ZF_BODY_MODES], bbw[ZF_BODY_MODES], bg[ZF_BODY_MODES];
-        body_modes(bf, bbw, bg);
-        for (i = 0; i < ZF_BODY_MODES; i++) {
-            float r = zm_expf(-ZM_PI * bbw[i] / fs), ff = bf[i] < 0.45f * fs ? bf[i] : 0.45f * fs;
-            zf->body.a1[i] = 2.0f * r * zm_cosf(2.0f * ZM_PI * ff / fs);
-            zf->body.a2[i] = r * r;
-            zf->body.g[i] = bg[i] * 0.5f * (1.0f - r * r);    /* band-pass x - x[n-2]: peak gain ~g */
-        }
-    }
+    body_set(zf);
     {
         float r = zm_expf(-ZM_PI * 900.0f / fs);
         zf->chien_a1 = 2.0f * r * zm_cosf(2.0f * ZM_PI * 2500.0f / fs);
@@ -219,10 +239,26 @@ void zf_control(zf_t *zf, float speed_rps, float accel)
         s->len_neck_to = zm_clampf(Pn - s->len_bridge - pd, 2.0f, (float)(ZF_NECK_LEN - 2));
         s->len_neck = s->len_neck_to;
         s->gain = i <= ZF_CHANT2 ? p->melody_level : i == ZF_TROMP ? p->tromp_level
-                                                                                  : p->drone_level;
+                  : p->drone_level * (i == ZF_MOUCHE ? p->mouche_level : p->bourdon_level);
         /* a stopped string speaks more weakly (the wheel nears its middle): level it out */
         if (i <= ZF_CHANT2)
             s->gain *= zm_powf(P / Pn, 0.25f);   /* measured: 0.25 levels the 27 keys within ~±3 dB */
+    }
+
+    /* the body's modes, when its size or wood changed */
+    if (zm_fabsf(p->body_size - zf->body_size_now) > 0.002f || zm_fabsf(p->body_wood - zf->body_wood_now) > 0.002f)
+        body_set(zf);
+
+    /* the sympathetic strings: tuned pure to the open chanterelle in octaves and fifths (G3 D4 G4 D5 G5 D6
+     * on a G instrument: they ring with every mode played over the drones), ringing ~2.5 s */
+    {
+        static const float RATIO[ZF_SYMP] = {0.5f, 0.75f, 1.0f, 1.5f, 2.0f, 3.0f};
+        float f0 = 440.0f * zm_exp2f(((float)tu->midi[ZF_CHANT1] + p->transpose - 69.0f) * (1.0f / 12.0f));
+        for (i = 0; i < ZF_SYMP; i++) {
+            float L = zm_clampf(fs / (f0 * RATIO[i]) - 0.6f, 2.0f, (float)(ZF_SYMP_LEN - 2));   /* (- the loss filter's delay) */
+            zf->symp.len[i] = L;
+            zf->symp.fb[i] = zm_exp2f(-9.97f * L / (fs * 2.5f));     /* 10^(-3 L / (fs T60)) */
+        }
     }
 
     /* the chien: the threshold force, and the crank's acceleration as extra lift */
@@ -278,6 +314,7 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
     float grip = 1.0f - 0.8f * zm_clampf(p->soft, 0.0f, 1.0f);
     float rosin = 0.6f * zm_clampf(p->rosin, 0.0f, 1.0f), couple = 0.006f * zm_clampf(p->couple, 0.0f, 1.0f);
     float rattle = 3.0f * zm_clampf(p->rattle, 0.0f, 1.0f);
+    float symp = SYMP_OUT * zm_clampf(p->symp_level, 0.0f, 1.0f);
     uint32_t rng = zf->rng;
     float body = zm_clampf(p->body, 0.0f, 1.0f), dry = 1.0f - body;
     float vol = p->volume * p->volume * 1.75f;   /* ~-20 dBFS RMS at volume 0.8, 1 rev/s, all strings */
@@ -331,6 +368,21 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
         zf->cot1 += (1.0f - cp) * (mix - zf->cot1);
         zf->cot2 += (1.0f - cp) * (zf->cot1 - zf->cot2);
         mix = zf->cot2;
+
+        /* the sympathetic strings: driven by the bridge, they ring where what is played matches them */
+        if (symp > 0.0f) {
+            zf_symp_t *sy = &zf->symp;
+            float in = SYMP_IN * bsum, so = 0.0f;
+            int w = sy->w, j;
+            for (j = 0; j < ZF_SYMP; j++) {
+                float x = rd(sy->line[j], ZF_SYMP_LEN - 1, w, sy->len[j]);
+                sy->lp[j] += 0.6f * (x - sy->lp[j]);               /* (their loss: a mild low-pass) */
+                sy->line[j][(w + 1) & (ZF_SYMP_LEN - 1)] = in + sy->fb[j] * sy->lp[j];
+                so += sy->lp[j];
+            }
+            sy->w = (w + 1) & (ZF_SYMP_LEN - 1);
+            mix += symp * so;
+        }
         zf->mel_env += zf->env_k * (1.0f - zf->mel_env);
 
         /* the chien: lifted by the trompette's pull at the bridge, held down by the tirant; each

@@ -28,6 +28,8 @@
 #define ZF_REV_MAX 2304          /* longest reverb line */
 #define ZF_REV_AP 2              /* input diffusers */
 #define ZF_REV_AP_MAX 512
+#define ZF_SYMP 6                /* sympathetic strings */
+#define ZF_SYMP_LEN 512          /* >= fs / lowest (G3: 225 at 44.1 kHz; room for a transpose down) */
 
 enum { ZF_CHANT1, ZF_CHANT2, ZF_TROMP, ZF_MOUCHE, ZF_BOURDON, ZF_GBOURDON };   /* bourdon: the petit bourdon */
 
@@ -64,6 +66,10 @@ typedef struct {
     float rattle;            /* 0..1 the chien's rattle on each landing, besides its click */
     /* mix */
     float melody_level, drone_level, tromp_level, buzz_level;
+    float mouche_level, bourdon_level;   /* each drone within drone_level (1: as drone_level) */
+    float symp_level;        /* 0..1 the sympathetic strings (unbowed, ringing along with what matches them) */
+    float body_size;         /* 0..1 the body's modes lower (bigger) or higher (smaller); 0.5 as built */
+    float body_wood;         /* 0..1 the wood's damping: 0 soft and dead, 1 hard and ringing; 0.5 as built */
     float body;              /* 0..1 body resonance vs the dry strings */
     float delay_mix, delay_time_s, delay_fb;
     float reverb_mix, reverb_size;   /* size 0..1 */
@@ -114,6 +120,12 @@ typedef struct {
 } zf_reverb_t;
 
 typedef struct {
+    float line[ZF_SYMP][ZF_SYMP_LEN];
+    float len[ZF_SYMP], fb[ZF_SYMP], lp[ZF_SYMP];
+    int w;
+} zf_symp_t;
+
+typedef struct {
     zf_params_t p;
     float fs;
     zf_string_t s[ZF_STRINGS];
@@ -121,6 +133,8 @@ typedef struct {
     zf_body_t body;
     zf_delay_t delay;
     zf_reverb_t rev;
+    zf_symp_t symp;
+    float body_size_now, body_wood_now;   /* the body's modes were set for these */
     /* control state, set by zf_control */
     float v_bow, v_bow_to, v_step;   /* wheel speed, ramped over the block */
     float slope;              /* friction curve slope from pressure */
