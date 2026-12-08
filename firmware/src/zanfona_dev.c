@@ -66,6 +66,11 @@ static struct {
     volatile int16_t note;             /* the melody's MIDI note sounding, -1 open */
     volatile uint16_t meter;           /* output peak, 0..1000 */
     volatile uint32_t lost, blocks, ticks_max, ticks_last, impacts, strokes;
+    /* for the drawing (zanfona_scene.c), ISR -> main loop */
+    volatile uint16_t angle;           /* the wheel, 65536 a turn: the crank speed integrated */
+    volatile uint8_t amp[ZF_STRINGS];  /* each string's motion, 0..255 */
+    volatile uint8_t lift;             /* the chien's lift, 0..255 */
+    float turns, env[ZF_STRINGS];      /* (the ISR's) */
 } zfd;
 
 static void zfd_init(void)             /* at boot, before audio_init */
@@ -144,6 +149,17 @@ static void zfd_block(int32_t *out, uint32_t n)
     }
 
     zfd.speed_m = (int32_t)(zf_cr.speed * 1000.0f);
+    /* the drawing's state: the wheel's angle, each string's motion (a peak follower on one sample a block:
+     * the strings move far slower than it falls), the chien's lift */
+    zfd.turns += zf_cr.speed * (float)n * (1.0f / 44117.647f);
+    zfd.turns -= zm_floorf(zfd.turns);
+    zfd.angle = (uint16_t)(zfd.turns * 65535.0f);
+    for (i = 0; i < ZF_STRINGS; i++) {
+        float a = zm_fabsf(zf_eng.s[i].out), e = zfd.env[i] * 0.97f;
+        zfd.env[i] = a > e ? a : e;
+        zfd.amp[i] = (uint8_t)zm_minf(zfd.env[i] * 320.0f, 255.0f);      /* (an out peak of 0.8: full) */
+    }
+    zfd.lift = (uint8_t)zm_minf(zf_eng.chien.x * 1000.0f, 255.0f);
     zfd.meter = (uint16_t)(zf_eng.meter * 1000.0f);
     zfd.impacts = zf_eng.chien.impacts;
     zfd.strokes = zf_cr.strokes;
