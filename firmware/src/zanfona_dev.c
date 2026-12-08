@@ -15,7 +15,8 @@
 
 /* the settings the knobs and the console reach, in milli-units of zf_params_t's floats */
 enum { ZP_PRESSURE, ZP_CHIEN, ZP_BRIGHT, ZP_DRONE, ZP_TROMP, ZP_BUZZ, ZP_MELODY, ZP_REVERB, ZP_RSIZE,
-       ZP_BODY, ZP_DELAY, ZP_DTIME, ZP_DFB, ZP_WHEEL, ZP_STROKE, ZP_DETUNE, ZP_VOLUME, ZP_WEIGHT, ZP_ROSIN, ZP_ROUGH, ZP_COUPLE, ZP_RATTLE, ZP_ATTACK, ZP_SOFT, ZP_COTTON, ZP_N };
+       ZP_BODY, ZP_DELAY, ZP_DTIME, ZP_DFB, ZP_WHEEL, ZP_STROKE, ZP_DETUNE, ZP_VOLUME, ZP_WEIGHT, ZP_ROSIN, ZP_ROUGH, ZP_COUPLE, ZP_RATTLE, ZP_ATTACK, ZP_SOFT, ZP_COTTON,
+       ZP_BOURDON, ZP_MOUCHE, ZP_SYMP, ZP_SIZE, ZP_WOOD, ZP_N };
 static const struct {
     const char *name;
     uint16_t off, max, def;         /* offset in zf_params_t (ZP_CRANK: the estimator's inertia); range; default */
@@ -46,6 +47,11 @@ static const struct {
     {"ATTACK", ZPO(attack), 300, 40},      /* ms */
     {"SOFT", ZPO(soft), 1000, 200},
     {"COTTON", ZPO(cotton), 1000, 300},
+    {"BOURDON", ZPO(bourdon_level), 1500, 1000},   /* each drone, within DRONES */
+    {"MOUCHE", ZPO(mouche_level), 1500, 1000},
+    {"SYMPATHETIC", ZPO(symp_level), 1000, 300},
+    {"SIZE", ZPO(body_size), 1000, 500},
+    {"WOOD", ZPO(body_wood), 1000, 500},
 #undef ZPO
 };
 

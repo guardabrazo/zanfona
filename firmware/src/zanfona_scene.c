@@ -18,6 +18,7 @@
 #define ZS_INK RGB(232, 224, 204)       /* parchment */
 #define ZS_RED RGB(200, 69, 47)
 #define ZS_DIM RGB(138, 133, 122)
+#define ZS_FAINT RGB(66, 63, 57)        /* the parts another page is not about */
 
 typedef struct {
     uint16_t angle;          /* the wheel (and crank), 65536 a turn */
@@ -31,6 +32,12 @@ typedef struct {
     int8_t octave;
     const char *tuning;
     const char *right;       /* the header's right side (a knob just turned), 0: the octave */
+    uint8_t hl;              /* the parts drawn bright (ZS_P_*), the rest faint */
+    /* the page's four knobs (K1..K4): name, value, how full (0..255), the one turned last red (-1 none) */
+    const char *g_name[4];
+    char g_val[4][12];
+    uint8_t g_fill[4];
+    int8_t g_hot;
     uint16_t pressure, chien_t;   /* the two fixed knobs, 0..1000 */
 } zs_t;
 
@@ -63,10 +70,14 @@ enum {
     ZS_WX = 176, ZS_WY = 145, ZS_WR = 30, ZS_WT = 4,   /* the wheel: centre, radius, half thickness */
     ZS_CRX = 224, ZS_CRR = 24,         /* the crank's arm: where, how long */
     ZS_TOP = 44, ZS_FOOT = 216,        /* the drawing between the header and the footer */
+    ZS_GAUGE_Y1 = 88,                  /* the knobs' gauges above the instrument (ZS_TOP..) */
     ZS_BAND_Y = 108, ZS_BAND_H = 74,   /* what moves: the strings, the wheel, the chien, the crank */
 };
 static const uint8_t ZS_STR_Y[6] = {126, 134, 151, 158, 165, 172};   /* chanterelles (in the keybox); trompette, mouche, bourdons */
 static const uint8_t ZS_PEG_X[6] = {24, 32, 38, 30, 22, 14};         /* each string's peg along the pegbox */
+
+enum { ZS_P_HEAD = 1, ZS_P_KEYS = 2, ZS_P_BODY = 4, ZS_P_WHEEL = 8, ZS_P_MELODY = 16, ZS_P_DRONES = 32, ZS_P_CRANK = 64, ZS_P_ALL = 127 };
+#define ZS_C(part, c) (z->hl & (part) ? (c) : ZS_FAINT)
 
 /* the tangent's place for a semitone (1..24): the vibrating length from the bridge halves an octave up */
 static int32_t zs_tangent_x16(int32_t s)
@@ -316,23 +327,23 @@ static void zs_scene(const zs_t *z)
 
     /* the body, then the keybox laid over it (the soundboard does not show through) */
     for (i = 1; i < sizeof ZS_BODY / sizeof ZS_BODY[0]; i++)
-        zs_line(ZS_BODY[i - 1][0], ZS_BODY[i - 1][1], ZS_BODY[i][0], ZS_BODY[i][1], ZS_INK);
+        zs_line(ZS_BODY[i - 1][0], ZS_BODY[i - 1][1], ZS_BODY[i][0], ZS_BODY[i][1], ZS_C(ZS_P_BODY, ZS_INK));
     zs_clear(ZS_NUT, ZS_KB_Y0, ZS_KB_X1 + 1, ZS_KB_Y1 + 1);
-    zs_box(ZS_NUT, ZS_KB_Y0, ZS_KB_X1, ZS_KB_Y1, ZS_INK);
+    zs_box(ZS_NUT, ZS_KB_Y0, ZS_KB_X1, ZS_KB_Y1, ZS_C(ZS_P_KEYS, ZS_INK));
 
     /* the head: a carved knob and the pegbox */
-    zs_ellipse(7, ZS_CY, 5, 5, ZS_INK);
-    zs_box(12, ZS_CY - 8, ZS_NUT, ZS_CY + 8, ZS_INK);
+    zs_ellipse(7, ZS_CY, 5, 5, ZS_C(ZS_P_HEAD, ZS_INK));
+    zs_box(12, ZS_CY - 8, ZS_NUT, ZS_CY + 8, ZS_C(ZS_P_HEAD, ZS_INK));
 
     /* the wheel's cover (dim) and the wheel on edge under the strings: its rim marks sweep across as it turns */
-    zs_box(ZS_WX - 10, ZS_WY - ZS_WR - 4, ZS_WX + 10, ZS_WY + ZS_WR + 4, ZS_DIM);
+    zs_box(ZS_WX - 10, ZS_WY - ZS_WR - 4, ZS_WX + 10, ZS_WY + ZS_WR + 4, ZS_C(ZS_P_WHEEL, ZS_DIM));
     zs_clear(ZS_WX - ZS_WT, ZS_WY - ZS_WR, ZS_WX + ZS_WT + 1, ZS_WY + ZS_WR + 1);
-    zs_box(ZS_WX - ZS_WT, ZS_WY - ZS_WR, ZS_WX + ZS_WT, ZS_WY + ZS_WR, ZS_INK);
+    zs_box(ZS_WX - ZS_WT, ZS_WY - ZS_WR, ZS_WX + ZS_WT, ZS_WY + ZS_WR, ZS_C(ZS_P_WHEEL, ZS_INK));
     for (k = 0; k < 6; k++) {
         uint32_t a = (uint32_t)z->angle + (uint32_t)k * 10923u;
         if (zs_cos(a) > 0) {                            /* the half facing up */
             int32_t y = ZS_WY * 16 + ((ZS_WR * 16 * zs_sin(a)) >> 15);
-            zs_line((ZS_WX - ZS_WT + 1) * 16, y, (ZS_WX + ZS_WT - 1) * 16, y, k ? ZS_DIM : ZS_RED);
+            zs_line((ZS_WX - ZS_WT + 1) * 16, y, (ZS_WX + ZS_WT - 1) * 16, y, ZS_C(ZS_P_WHEEL, k ? ZS_DIM : ZS_RED));
         }
     }
 
@@ -340,10 +351,10 @@ static void zs_scene(const zs_t *z)
     for (i = 0; i < 6; i++) {
         int32_t y = ZS_STR_Y[i] * 16, x0 = (i < 2 ? ZS_NUT : ZS_NUT + 10) * 16, xs, n, px, py;
         int32_t peg = ZS_PEG_X[i], shake;
-        uint16_t c = z->on & (1u << i) ? ZS_INK : ZS_DIM;
+        uint16_t c = ZS_C(i < 2 ? ZS_P_MELODY : ZS_P_DRONES, z->on & (1u << i) ? ZS_INK : ZS_DIM);
         shake = z->on & (1u << i) ? ((int32_t)z->amp[i] * 48 / 255) * zs_sin((uint32_t)(z->phase + i * 37u) * 9000u) >> 15 : 0;
         /* the peg: a short stub out of the pegbox (chanterelles up, drones down), the string off it */
-        ZS_L(peg, i < 2 ? ZS_CY - 8 : ZS_CY + 8, peg, i < 2 ? ZS_CY - 13 : ZS_CY + 13, ZS_INK);
+        ZS_L(peg, i < 2 ? ZS_CY - 8 : ZS_CY + 8, peg, i < 2 ? ZS_CY - 13 : ZS_CY + 13, ZS_C(ZS_P_HEAD, ZS_INK));
         zs_line(peg * 16, (ZS_CY + (i < 2 ? -3 : 3)) * 16, x0, y, c);
         /* the stopped part (melody: nut..tangent) is still; the rest vibrates up to the bridge */
         xs = i < 2 && z->tangent > 0 ? zs_tangent_x16(z->tangent) : x0;
@@ -362,14 +373,14 @@ static void zs_scene(const zs_t *z)
     }
 
     /* the bridges (melody, drones) and the tailpiece */
-    ZS_L(ZS_BRIDGE, ZS_STR_Y[0] - 4, ZS_BRIDGE, ZS_STR_Y[1] + 4, ZS_INK);
-    ZS_L(ZS_BRIDGE, ZS_STR_Y[2] - 4, ZS_BRIDGE, ZS_STR_Y[5] + 4, ZS_INK);
-    ZS_L(ZS_TAIL, ZS_STR_Y[0] - 6, ZS_TAIL, ZS_STR_Y[5] + 6, ZS_INK);
+    ZS_L(ZS_BRIDGE, ZS_STR_Y[0] - 4, ZS_BRIDGE, ZS_STR_Y[1] + 4, ZS_C(ZS_P_MELODY, ZS_INK));
+    ZS_L(ZS_BRIDGE, ZS_STR_Y[2] - 4, ZS_BRIDGE, ZS_STR_Y[5] + 4, ZS_C(ZS_P_DRONES, ZS_INK));
+    ZS_L(ZS_TAIL, ZS_STR_Y[0] - 6, ZS_TAIL, ZS_STR_Y[5] + 6, ZS_C(ZS_P_BODY, ZS_INK));
 
     /* the chien: a small block on the trompette by its bridge, red while it plays; it jumps when it buzzes */
     {
         int32_t lift = (int32_t)z->chien * 3 / 255, y = ZS_STR_Y[2] - 1 - lift;
-        uint16_t c = z->on & 4u ? ZS_RED : ZS_DIM;
+        uint16_t c = ZS_C(ZS_P_DRONES, z->on & 4u ? ZS_RED : ZS_DIM);
         zs_clear(ZS_BRIDGE - 8, y, ZS_BRIDGE - 1, y + 4);
         zs_box(ZS_BRIDGE - 8, y, ZS_BRIDGE - 2, y + 3, c);
     }
@@ -377,23 +388,42 @@ static void zs_scene(const zs_t *z)
     /* the keys, out of the keybox's top edge: naturals long, sharps short; the one held and its tangent red */
     for (k = 3; k < 27; k++) {
         int32_t x = (zs_tangent_x16(k - 2) + 8) >> 4, top = zs_is_sharp(k) ? ZS_KB_Y0 - 14 : ZS_KB_Y0 - 24;
-        uint16_t c = k == z->key ? ZS_RED : ZS_INK;
+        uint16_t c = ZS_C(ZS_P_KEYS, k == z->key ? ZS_RED : ZS_INK);
         ZS_L(x, ZS_KB_Y0, x, top, c);
         ZS_L(x - 1, top, x + 1, top, c);
     }
     if (z->tangent > 0) {
         int32_t x = zs_tangent_x16(z->tangent);
-        zs_line(x, (ZS_STR_Y[0] - 4) * 16, x, (ZS_STR_Y[1] + 4) * 16, ZS_RED);
+        zs_line(x, (ZS_STR_Y[0] - 4) * 16, x, (ZS_STR_Y[1] + 4) * 16, ZS_C(ZS_P_KEYS, ZS_RED));
     }
 
     /* the crank: its axle out of the tail, the arm turning about it (from above: the handle swings across) */
     {
         int32_t hy = ZS_WY * 16 + ((ZS_CRR * 16 * zs_sin(z->angle)) >> 15);
-        uint16_t c = zs_cos(z->angle) > 0 ? ZS_RED : ZS_DIM;   /* the handle on top: red */
-        ZS_L(ZS_TAIL, ZS_WY, ZS_CRX, ZS_WY, ZS_INK);
-        zs_line(ZS_CRX * 16, ZS_WY * 16, ZS_CRX * 16, hy, ZS_INK);
+        uint16_t c = ZS_C(ZS_P_CRANK, zs_cos(z->angle) > 0 ? ZS_RED : ZS_DIM);   /* the handle on top: red */
+        ZS_L(ZS_TAIL, ZS_WY, ZS_CRX, ZS_WY, ZS_C(ZS_P_CRANK, ZS_INK));
+        zs_line(ZS_CRX * 16, ZS_WY * 16, ZS_CRX * 16, hy, ZS_C(ZS_P_CRANK, ZS_INK));
         zs_line(ZS_CRX * 16, hy, (ZS_CRX + 10) * 16, hy, c);
         zs_ellipse(ZS_CRX + 12, (hy + 8) >> 4, 2, 2, c);
+    }
+}
+
+/* the page's four knobs, K1..K4 left to right, top to bottom: name and value over a line gauge */
+static void zs_gauges(const zs_t *z)
+{
+    int32_t i;
+    for (i = 0; i < 4; i++) {
+        int32_t x = 6 + (i & 1) * 118, y = 48 + (i >> 1) * 21, w = 110, f;
+        uint16_t c = i == z->g_hot ? ZS_RED : ZS_INK;
+        if (!z->g_name[i])
+            continue;
+        cv_text(x - zs_ox, y - zs_oy, &AF_S, z->g_name[i], i == z->g_hot ? ZS_RED : ZS_DIM);
+        cv_text_r(x + w - zs_ox, y - zs_oy, &AF_S, z->g_val[i], c, ZS_BG);
+        f = (w * z->g_fill[i] + 127) / 255;
+        ZS_L(x, y + 16, x + w, y + 16, ZS_FAINT);
+        if (f > 0)
+            ZS_L(x, y + 16, x + f, y + 16, c);
+        ZS_L(x + f, y + 14, x + f, y + 18, c);          /* the pointer */
     }
 }
 
@@ -446,7 +476,9 @@ static void zs_draw(const zs_t *z, int32_t x, int32_t y, int32_t w, int32_t h)
     zs_oy = y;
     if (y < ZS_TOP)
         zs_header(z);
-    if (y + h > ZS_TOP && y < ZS_FOOT)
+    if (y + h > ZS_TOP && y < ZS_GAUGE_Y1)
+        zs_gauges(z);
+    if (y + h > ZS_GAUGE_Y1 && y < ZS_FOOT)
         zs_scene(z);
     if (y + h > ZS_FOOT)
         zs_footer(z);

@@ -33,7 +33,7 @@ static void lcd_fill(uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint16_t c)
 int main(int argc, char **argv)
 {
     zs_t z = {0};
-    int i, key = -1;
+    int i, key = -1, hot = -1;
     FILE *f;
     z.on = 0x3Bu;                      /* G/C in G: chanterelles, trompette, mouche, gros bourdon */
     z.tuning = "G/C in G";
@@ -52,6 +52,24 @@ int main(int argc, char **argv)
         else if (!strncmp(argv[i], "tab=", 4)) z.tab = (uint8_t)v;
         else if (!strncmp(argv[i], "oct=", 4)) z.octave = (int8_t)v;
         else if (!strncmp(argv[i], "phase=", 6)) z.phase = (uint8_t)v;
+        else if (!strncmp(argv[i], "hot=", 4)) hot = v;
+    }
+    {   /* the page's gauges and highlight, as zanfona_ui.c sets them (sample values) */
+        static const char *N[5][4] = {{"TUNING", "DRONES", "BUZZ", "VOLUME"}, {"ROSIN", "COTTON", "WEIGHT", "ROUGH"},
+                                      {"BOURDON", "MOUCHE", "TROMPETTE", "SYMPATHETIC"}, {"SIZE", "WOOD", "BODY", "BRIGHT"},
+                                      {"SPACE", "REVERB", "DELAY", "TIME"}};
+        static const char *V[5][4] = {{"G/C in G", "60", "80", "80"}, {"15", "30", "200", "20"}, {"100", "100", "150", "30"},
+                                      {"50", "50", "85", "60"}, {"CAPILLA", "20", "0", "300 MS"}};
+        static const uint8_t F[5][4] = {{128, 102, 102, 204}, {38, 77, 170, 51}, {170, 170, 128, 77}, {128, 128, 217, 153}, {85, 51, 0, 207}};
+        static const uint8_t HL[5] = {127, 8 | 64, 32, 4, 4};
+        int t = z.tab < 5 ? z.tab : 0, j;
+        for (j = 0; j < 4; j++) {
+            z.g_name[j] = N[t][j];
+            strcpy(z.g_val[j], V[t][j]);
+            z.g_fill[j] = F[t][j];
+        }
+        z.hl = HL[t];
+        z.g_hot = (int8_t)hot;
     }
     z.key = (int8_t)key;
     z.tangent = (int8_t)(key >= 3 ? key - 2 : 0);
