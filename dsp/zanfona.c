@@ -322,7 +322,7 @@ void zf_render(zf_t *zf, float *outl, float *outr, int n)
             }
             mix += s->gain * (i <= ZF_CHANT2 ? zf->mel_env : 1.0f) * b;
             if (i == ZF_TROMP)
-                tromp = b;
+                tromp = s->out;                     /* the string's own motion drives the chien (not the radiated tone) */
         }
 
         zf->bridge_u = bsum;
